@@ -108,9 +108,9 @@
       min-width: 0;
     }
     input:focus { outline: none; border-color: var(--accent); }
-    input[type="file"] { padding: 0.4rem; font-size: 0.8rem; }
+    input[type="file"] { display: none; }
 
-    .item-row, .staff-row {
+    .item-row {
       display: grid;
       gap: 0.6rem;
       padding: 1rem;
@@ -152,6 +152,31 @@
     }
     .seg:hover { border-color: var(--accent); color: var(--text); }
     .seg.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    .seg-small { padding: 0.3rem 0.65rem; font-size: 0.78rem; }
+
+    /* Photo picker */
+    .photo-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    .photo-preview {
+      width: 72px;
+      height: 72px;
+      flex: 0 0 72px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--border);
+    }
+    .file-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.6rem 0.9rem;
+      border: 1px dashed var(--accent);
+      border-radius: 10px;
+      color: var(--accent);
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .file-btn:hover { background: var(--surface); }
 
     /* Menu */
     .group { margin-top: 1.25rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
@@ -161,10 +186,10 @@
       font-size: 1.15rem;
       font-weight: 600;
     }
-    .dish-top { display: grid; grid-template-columns: 64px 1fr; gap: 0.7rem; align-items: start; }
+    .dish-top { display: grid; grid-template-columns: 72px 1fr; gap: 0.7rem; align-items: start; }
     .thumb {
-      width: 64px;
-      height: 64px;
+      width: 72px;
+      height: 72px;
       object-fit: cover;
       border-radius: 12px;
       border: 1px solid var(--border);
@@ -172,18 +197,6 @@
     }
     .dish-fields { display: grid; gap: 0.4rem; grid-template-columns: 1fr; min-width: 0; }
     .dish-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
-    .file-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.4rem 0.7rem;
-      border: 1px dashed var(--accent);
-      border-radius: 10px;
-      color: var(--accent);
-      font-size: 0.8rem;
-      cursor: pointer;
-    }
-    .file-btn input { display: none; }
-    .seg-small { padding: 0.3rem 0.65rem; font-size: 0.78rem; }
 
     .add-box {
       margin-top: 1rem;
@@ -226,13 +239,22 @@
     <!-- Visible to all active staff -->
     <section class="card">
       <h2>Menu</h2>
-      <p class="muted">Headings group the dishes on the public menu. Each dish has a type, meal time and diet, plus an optional photo.</p>
+      <p class="muted">Headings group the dishes on the public menu. Choose a photo from your phone's gallery for any dish.</p>
 
       <div class="add-box" id="add-box">
         <input type="text" id="new-name" maxlength="60" placeholder="Dish name">
         <input type="text" id="new-category" maxlength="40" list="heading-options" placeholder="Heading, e.g. Soups">
         <input type="number" id="new-price" min="0" max="1000000" step="50" inputmode="numeric" placeholder="Price (₦)">
         <input type="text" id="new-desc" class="wide" maxlength="200" placeholder="Short description (optional)">
+
+        <div class="wide photo-row">
+          <img id="add-preview" class="photo-preview hidden" alt="">
+          <label class="file-btn">Choose photo from gallery
+            <input type="file" id="new-photo" accept="image/*">
+          </label>
+          <button type="button" id="clear-add-photo" class="hidden">Remove photo</button>
+        </div>
+
         <div class="wide">
           <div class="status-label">Type</div>
           <div id="add-type"></div>
@@ -245,9 +267,6 @@
           <div class="status-label">Diet</div>
           <div id="add-diet"></div>
         </div>
-        <label class="file-btn wide">Add a photo (optional)
-          <input type="file" id="new-photo" accept="image/jpeg,image/png,image/webp">
-        </label>
         <div class="wide"><button class="primary" type="button" id="add-dish-btn">Add dish</button></div>
         <datalist id="heading-options"></datalist>
       </div>
@@ -302,11 +321,12 @@
       ['awaiting', 'Awaiting'], ['cancel_requested', 'Cancel requested'],
       ['confirmed', 'Confirmed'], ['declined', 'Declined'], ['cancelled', 'Cancelled']
     ];
-    var ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
-    var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+    var ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
     var dishes = {};
+    var pendingPhotos = {};   // dish id -> chosen File, not yet uploaded
     var addState = { type: 'food', meal: ['all_day'], diet: ['normal'] };
+    var addPhoto = null;      // File chosen in the add form
 
     function $(id) { return document.getElementById(id); }
 
@@ -344,7 +364,6 @@
       return arr.indexOf(v) !== -1 ? arr.filter(function (x) { return x !== v; }) : arr.concat([v]);
     }
 
-    // Updates a dish or the add form when a pill is tapped
     function applyPill(o, group, val) {
       if (group === 'type') {
         o.type = val;
@@ -360,16 +379,19 @@
     }
 
     function fieldsOf(d) {
-      return [d.name, d.category, d.price, d.desc, d.avail, d.type, d.meal, d.diet];
+      return [d.name, d.category, d.price, d.desc, d.image, d.avail, d.type, d.meal, d.diet];
     }
 
     function changed(d) {
-      return JSON.stringify(fieldsOf(d)) !== d.orig;
+      return JSON.stringify(fieldsOf(d)) !== d.orig || !!pendingPhotos[d.id];
     }
 
-    function thumbSrc(file) {
+    function validImage(file) {
       if (!file) return '';
-      return /^https?:\/\//.test(file) ? file : '../images/' + file;
+      if (file.type && ALLOWED_IMAGES.indexOf(file.type) === -1) {
+        return 'Please choose a photo (JPG, PNG or WebP).';
+      }
+      return '';
     }
 
     function clearStoredSession() {
@@ -396,22 +418,79 @@
         .then(function () { clearStoredSession(); });
     }
 
-    function validateImage(file) {
-      if (ALLOWED_IMAGES.indexOf(file.type) === -1) return 'Only JPG, PNG or WebP images are allowed.';
-      if (file.size > MAX_IMAGE_BYTES) return 'This image is larger than 5 MB.';
-      return '';
+    /* ---------- Photos: shrink on the phone, then upload directly ---------- */
+
+    // Makes the photo a smaller JPEG (max 1280px) so uploads are quick on mobile data
+    function shrinkPhoto(file) {
+      return new Promise(function (resolve) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+
+        img.onload = function () {
+          var w = img.naturalWidth;
+          var h = img.naturalHeight;
+          var scale = Math.min(1, 1280 / Math.max(w, h));
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          canvas.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            resolve(blob || file);
+          }, 'image/jpeg', 0.85);
+        };
+
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          resolve(file);   // if the phone can't shrink it, send the original
+        };
+
+        img.src = url;
+      });
     }
 
-    // Uploads a photo to Supabase Storage and returns its public web address
-    function uploadPhoto(file, prefix) {
-      var ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
-      var path = prefix + '-' + Date.now() + '.' + ext;
-      return client.storage.from('menu-images')
-        .upload(path, file, { contentType: file.type, upsert: false })
-        .then(function (res) {
-          if (res.error) throw res.error;
-          return client.storage.from('menu-images').getPublicUrl(path).data.publicUrl;
+    // Sends the photo straight to Supabase Storage, signed in as this staff member
+    function uploadPhoto(file, prefix, onProgress) {
+      return shrinkPhoto(file).then(function (blob) {
+        return client.auth.getSession().then(function (result) {
+          var token = result.data.session ? result.data.session.access_token : SUPABASE_KEY;
+          var path = prefix + '-' + Date.now() + '.jpg';
+
+          return new Promise(function (resolve, reject) {
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', SUPABASE_URL + '/storage/v1/object/menu-images/' + path);
+            xhr.setRequestHeader('apikey', SUPABASE_KEY);
+            xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+            xhr.setRequestHeader('Content-Type', blob.type || 'image/jpeg');
+            xhr.setRequestHeader('x-upsert', 'false');
+
+            xhr.upload.onprogress = function (e) {
+              if (e.lengthComputable && onProgress) {
+                onProgress(Math.round((e.loaded / e.total) * 100));
+              }
+            };
+
+            xhr.onload = function () {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                resolve(SUPABASE_URL + '/storage/v1/object/public/menu-images/' + path);
+              } else {
+                reject(new Error('The photo could not be saved (code ' + xhr.status + ').'));
+              }
+            };
+
+            xhr.onerror = function () {
+              reject(new Error('No connection while uploading the photo. Check the signal and try again.'));
+            };
+
+            xhr.send(blob);
+          });
         });
+      });
     }
 
     /* ---------- Menu: loading and rendering ---------- */
@@ -433,11 +512,11 @@
               category: r.category,
               price: r.price_naira,
               desc: r.description || '',
+              image: r.image_file || '',
               avail: !!r.available,
               type: r.dish_type || 'food',
               meal: Array.isArray(r.meal_times) ? r.meal_times : [],
-              diet: Array.isArray(r.diet) && r.diet.length ? r.diet : ['normal'],
-              image: r.image_file || ''
+              diet: Array.isArray(r.diet) && r.diet.length ? r.diet : ['normal']
             };
             d.orig = JSON.stringify(fieldsOf(d));
             dishes[r.id] = d;
@@ -473,10 +552,10 @@
       $('menu-list').innerHTML = groups.map(function (cat) {
         var c = escapeHtml(cat);
         var rows = byCat[cat].map(function (d) {
-          var isSaveable = changed(d);
+          var dirty = changed(d);
           var thumb = d.image
-            ? '<img class="thumb" src="' + escapeHtml(thumbSrc(d.image)) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
-            : '<div class="thumb"></div>';
+            ? '<img class="thumb f-thumb" src="' + escapeHtml(d.image) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
+            : '<div class="thumb f-thumb"></div>';
 
           return '<div class="item-row dish-row" data-menu-id="' + escapeHtml(d.id) + '">' +
             '<div class="dish-top">' + thumb +
@@ -487,18 +566,22 @@
                 '<input type="text" class="f-desc" maxlength="200" value="' + escapeHtml(d.desc) + '" aria-label="Description">' +
               '</div>' +
             '</div>' +
-            '<div class="status-label">Type</div>' + pillRow('type', TYPES, d.type, false) +
+            '<div class="photo-row">' +
+              '<label class="file-btn">Change photo from gallery<input type="file" class="f-photo" accept="image/*"></label>' +
+              '<span class="muted f-photo-note">' + (pendingPhotos[d.id] ? 'New photo ready. Tap Save.' : '') + '</span>' +
+            '</div>' +
+            '<div class="status-label">Type</div>' + pillRow('type', TYPES, d.type, false, true) +
             (d.type === 'food'
-              ? '<div class="status-label">Meal time</div>' + pillRow('meal', MEALS, d.meal, true)
+              ? '<div class="status-label">Meal time</div>' + pillRow('meal', MEALS, d.meal, true, true)
               : '') +
-            '<div class="status-label">Diet</div>' + pillRow('diet', DIETS, d.diet, true) +
+            '<div class="status-label">Diet</div>' + pillRow('diet', DIETS, d.diet, true, true) +
             '<div class="status-label">Availability</div>' +
-            pillRow('avail', [['true', 'Available'], ['false', 'Unavailable']], String(d.avail), false) +
+            pillRow('avail', [['true', 'Available'], ['false', 'Unavailable']], String(d.avail), false, true) +
             '<div class="dish-foot">' +
-              '<label class="file-btn">Change photo<input type="file" class="f-photo" accept="image/jpeg,image/png,image/webp"></label>' +
+              '<span></span>' +
               '<div class="row-actions">' +
-                '<button type="button" class="' + (isSaveable ? 'primary' : 'saved') + '" data-save="dish" data-id="' + escapeHtml(d.id) + '"' +
-                  (isSaveable ? '' : ' disabled') + '>' + (isSaveable ? 'Save' : 'Saved ✓') + '</button>' +
+                '<button type="button" class="' + (dirty ? 'primary' : 'saved') + '" data-save="dish" data-id="' + escapeHtml(d.id) + '"' +
+                  (dirty ? '' : ' disabled') + '>' + (dirty ? 'Save' : 'Saved ✓') + '</button>' +
                 '<button type="button" class="danger" data-remove-dish="' + escapeHtml(d.id) + '">Remove</button>' +
               '</div>' +
             '</div>' +
@@ -531,7 +614,7 @@
     // Typing updates the state and the Save button, without re-rendering the list
     $('menu-list').addEventListener('input', function (event) {
       var row = event.target.closest('.dish-row');
-      if (!row) return;
+      if (!row || !event.target.matches('input[type="text"], input[type="number"]')) return;
       var d = dishes[row.getAttribute('data-menu-id')];
       if (!d) return;
 
@@ -548,36 +631,32 @@
       btn.textContent = dirty ? 'Save' : 'Saved ✓';
     });
 
-    // Photo change: uploads right away and updates that dish
+    // Gallery photo chosen for a dish: show it now, upload when Save is pressed
     $('menu-list').addEventListener('change', function (event) {
       if (!event.target.classList.contains('f-photo')) return;
+      var row = event.target.closest('.dish-row');
+      var d = dishes[row.getAttribute('data-menu-id')];
       var file = event.target.files[0];
-      if (!file) return;
+      if (!file || !d) return;
 
-      var problem = validateImage(file);
+      var problem = validImage(file);
       if (problem) {
         event.target.value = '';
         say(problem);
         return;
       }
 
-      var id = event.target.closest('.dish-row').getAttribute('data-menu-id');
-      say('Uploading photo...', true);
+      pendingPhotos[d.id] = file;
+      row.querySelector('.f-thumb').src = URL.createObjectURL(file);
+      row.querySelector('.f-thumb').style.visibility = 'visible';
+      row.querySelector('.f-photo-note').textContent = 'New photo ready. Tap Save.';
 
-      uploadPhoto(file, 'dish-' + id)
-        .then(function (url) {
-          return client.from('menu_items')
-            .update({ image_file: url, updated_at: new Date().toISOString() })
-            .eq('id', id);
-        })
-        .then(function (res) {
-          if (res.error) throw res.error;
-          say('Photo updated.', true);
-          loadMenu();
-        })
-        .catch(function (err) {
-          say('Could not upload the photo: ' + (err.message || err));
-        });
+      var btn = row.querySelector('button[data-save="dish"]');
+      btn.disabled = false;
+      btn.classList.add('primary');
+      btn.classList.remove('saved');
+      btn.textContent = 'Save';
+      event.target.value = '';
     });
 
     $('menu-list').addEventListener('click', function (event) {
@@ -602,33 +681,45 @@
 
         var mealTimes = sd.type === 'food' ? (sd.meal.length ? sd.meal : ['all_day']) : [];
         var diet = sd.diet.length ? sd.diet : ['normal'];
+        var newPhoto = pendingPhotos[sd.id];
 
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving...';
 
-        // Only these columns can be changed. The database blocks anything else.
-        client.from('menu_items')
-          .update({
-            name: sd.name,
-            category: sd.category,
-            price_naira: sd.price,
-            description: sd.desc || null,
-            available: sd.avail,
-            dish_type: sd.type,
-            meal_times: mealTimes,
-            diet: diet,
-            updated_at: new Date().toISOString()
+        var photoStep = newPhoto
+          ? uploadPhoto(newPhoto, 'dish-' + sd.id, function (pct) {
+              say('Uploading photo: ' + pct + '%', true);
+            })
+          : Promise.resolve(sd.image);
+
+        photoStep
+          .then(function (url) {
+            // Only these columns can be changed. The database blocks anything else.
+            return client.from('menu_items')
+              .update({
+                name: sd.name,
+                category: sd.category,
+                price_naira: sd.price,
+                description: sd.desc || null,
+                image_file: url || null,
+                available: sd.avail,
+                dish_type: sd.type,
+                meal_times: mealTimes,
+                diet: diet,
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', sd.id);
           })
-          .eq('id', sd.id)
           .then(function (res) {
-            if (res.error) {
-              saveBtn.disabled = false;
-              saveBtn.textContent = 'Save';
-              say('Could not save the dish: ' + res.error.message);
-              return;
-            }
+            if (res.error) throw res.error;
+            delete pendingPhotos[sd.id];
             say('Dish saved.', true);
             loadMenu();
+          })
+          .catch(function (err) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save';
+            say('Could not save the dish: ' + (err.message || err));
           });
         return;
       }
@@ -690,7 +781,41 @@
       }
     });
 
-    // Add form pills
+    /* ---------- Add dish form ---------- */
+
+    function showAddPreview(file) {
+      var img = $('add-preview');
+      if (file) {
+        img.src = URL.createObjectURL(file);
+        img.classList.remove('hidden');
+        $('clear-add-photo').classList.remove('hidden');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        $('clear-add-photo').classList.add('hidden');
+      }
+    }
+
+    $('new-photo').addEventListener('change', function () {
+      var file = this.files[0];
+      if (!file) return;
+      var problem = validImage(file);
+      if (problem) {
+        this.value = '';
+        say(problem);
+        return;
+      }
+      addPhoto = file;
+      showAddPreview(file);
+      this.value = '';
+    });
+
+    $('clear-add-photo').addEventListener('click', function () {
+      addPhoto = null;
+      showAddPreview(null);
+    });
+
+    // Pill choices in the add form
     $('add-box').addEventListener('click', function (event) {
       var pill = event.target.closest('.seg[data-group]');
       if (!pill) return;
@@ -705,15 +830,10 @@
       var category = $('new-category').value.trim();
       var price = parseInt($('new-price').value, 10);
       var desc = $('new-desc').value.trim();
-      var photo = $('new-photo').files[0];
 
       if (name.length < 2) { say('Please enter the dish name.'); return; }
       if (category.length < 2) { say('Please enter a heading, such as Main dishes or Soups.'); return; }
       if (isNaN(price) || price < 0 || price > 1000000) { say('Please enter a valid price.'); return; }
-      if (photo) {
-        var problem = validateImage(photo);
-        if (problem) { say(problem); return; }
-      }
 
       var mealTimes = addState.type === 'food' ? (addState.meal.length ? addState.meal : ['all_day']) : [];
       var diet = addState.diet.length ? addState.diet : ['normal'];
@@ -721,7 +841,11 @@
       btn.disabled = true;
       btn.textContent = 'Adding...';
 
-      var photoStep = photo ? uploadPhoto(photo, 'new') : Promise.resolve('');
+      var photoStep = addPhoto
+        ? uploadPhoto(addPhoto, 'new', function (pct) {
+            say('Uploading photo: ' + pct + '%', true);
+          })
+        : Promise.resolve('');
 
       photoStep
         .then(function (url) {
@@ -741,15 +865,13 @@
         .then(function (res) {
           btn.disabled = false;
           btn.textContent = 'Add dish';
-          if (res.error) {
-            say('Could not add the dish: ' + res.error.message);
-            return;
-          }
+          if (res.error) throw res.error;
           $('new-name').value = '';
           $('new-category').value = '';
           $('new-price').value = '';
           $('new-desc').value = '';
-          $('new-photo').value = '';
+          addPhoto = null;
+          showAddPreview(null);
           addState = { type: 'food', meal: ['all_day'], diet: ['normal'] };
           say('Dish added.', true);
           loadMenu();

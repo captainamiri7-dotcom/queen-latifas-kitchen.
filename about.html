@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function () {
+      var mode = 'system';
+      try { mode = localStorage.getItem('qlk-theme') || 'system'; } catch (e) {}
+      var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>About | Queen Lateefa's Kitchen</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="about">
+  <section class="welcome page-top" id="about">
+    <h2>Our Story</h2>
+    <p>Queen Lateefa's Kitchen brings together refined flavours and warm hospitality. Every plate is prepared with fresh ingredients, careful technique, and the care of a family kitchen.</p>
+  </section>
+
+  <footer class="footer">
+    <section id="contact">
+      <h2>Contact</h2>
+      <p>Phone and WhatsApp: +234 803 585 3531</p>
+      <p>Email: hello@queenlateefaskitchen.com</p>
+    </section>
+    <section id="location">
+      <h2>Location</h2>
+      <p>Your street address, City, Nigeria</p>
+    </section>
+    <p class="copyright">&copy; Queen Lateefa's Kitchen</p>
+  </footer>
+
+  <script src="js/main.js" defer></script>
+</body>
+</html>

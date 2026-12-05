@@ -51,8 +51,18 @@
         <button type="button" class="pill" data-value="4" aria-pressed="false">4</button>
         <button type="button" class="pill" data-value="5" aria-pressed="false">5</button>
         <button type="button" class="pill" data-value="6" aria-pressed="false">6</button>
-        <button type="button" class="pill" data-value="7 to 10" aria-pressed="false">7 to 10</button>
-        <button type="button" class="pill" data-value="More than 10" aria-pressed="false">More than 10</button>
+        <button type="button" class="pill" data-value="7" aria-pressed="false">7</button>
+        <button type="button" class="pill" data-value="8" aria-pressed="false">8</button>
+        <button type="button" class="pill" data-value="9" aria-pressed="false">9</button>
+        <button type="button" class="pill" data-value="10" aria-pressed="false">10</button>
+        <button type="button" class="pill" data-value="more" aria-pressed="false">More than 10</button>
+      </div>
+
+      <div class="exact-wrap hidden" id="exact-wrap">
+        <label class="field">
+          <span>Exact number of guests</span>
+          <input type="number" id="res-guests-exact" min="11" max="500" step="1" inputmode="numeric" placeholder="e.g. 14">
+        </label>
       </div>
 
       <label class="field">
@@ -79,23 +89,72 @@
   </section>
 
   <script>
-    // Fills the hidden time and guest fields when a pill is tapped
-    document.querySelectorAll('.pill-group').forEach(function (group) {
-      var target = document.getElementById(group.getAttribute('data-pick'));
+    (function () {
+      var guestsHidden = document.getElementById('res-guests');
+      var exactWrap = document.getElementById('exact-wrap');
+      var exactInput = document.getElementById('res-guests-exact');
 
-      group.addEventListener('click', function (event) {
-        var pill = event.target.closest('.pill');
-        if (!pill) return;
-
-        target.value = pill.getAttribute('data-value');
-
+      function markPill(group, pill, on) {
         group.querySelectorAll('.pill').forEach(function (p) {
-          var on = p === pill;
-          p.classList.toggle('is-on', on);
-          p.setAttribute('aria-pressed', on ? 'true' : 'false');
+          var isOn = on && p === pill;
+          p.classList.toggle('is-on', isOn);
+          p.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        });
+      }
+
+      function showExact(show) {
+        exactWrap.classList.toggle('hidden', !show);
+        if (!show) {
+          exactInput.value = '';
+        }
+      }
+
+      // Exact guest count: only whole numbers from 11 to 500 are accepted
+      exactInput.addEventListener('input', function () {
+        var n = parseInt(exactInput.value, 10);
+        guestsHidden.value = (n >= 11 && n <= 500) ? String(n) : '';
+      });
+
+      // Time and guest pills. Tapping the selected pill clears it.
+      document.querySelectorAll('.pill-group').forEach(function (group) {
+        var target = document.getElementById(group.getAttribute('data-pick'));
+        var isGuests = target === guestsHidden;
+
+        group.addEventListener('click', function (event) {
+          var pill = event.target.closest('.pill');
+          if (!pill) return;
+
+          var value = pill.getAttribute('data-value');
+          var wasSelected = pill.classList.contains('is-on');
+
+          if (isGuests && value === 'more') {
+            if (wasSelected) {
+              markPill(group, pill, false);
+              showExact(false);
+              guestsHidden.value = '';
+            } else {
+              markPill(group, pill, true);
+              showExact(true);
+              guestsHidden.value = '';
+              exactInput.focus();
+            }
+            return;
+          }
+
+          if (wasSelected) {
+            markPill(group, pill, false);
+            target.value = '';
+          } else {
+            markPill(group, pill, true);
+            target.value = value;
+          }
+
+          if (isGuests) {
+            showExact(false);
+          }
         });
       });
-    });
+    })();
   </script>
 
   <script src="js/main.js" defer></script>

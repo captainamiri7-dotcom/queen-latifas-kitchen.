@@ -80,7 +80,7 @@
       font-size: 1.1rem;
       font-weight: 600;
     }
-    button {
+    button, select {
       padding: 0.55rem 0.9rem;
       border: 1px solid var(--accent);
       border-radius: 10px;
@@ -90,10 +90,11 @@
       font-size: 0.9rem;
       cursor: pointer;
     }
+    select { color: var(--text); border-color: var(--border); background: var(--surface-2); }
     button.primary { background: var(--accent); color: var(--on-accent); }
     button.danger { border-color: var(--error); color: var(--error); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .staff-row {
+    button:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
+    .item-row {
       display: grid;
       gap: 0.5rem;
       padding: 0.85rem;
@@ -102,7 +103,7 @@
       border-radius: 12px;
       background: var(--surface-2);
     }
-    .staff-row .who { font-weight: 500; word-break: break-all; }
+    .item-row .who { font-weight: 500; word-break: break-word; }
     .tag {
       display: inline-block;
       padding: 0.1rem 0.55rem;
@@ -113,7 +114,8 @@
       color: var(--accent);
     }
     .tag.off { border-color: var(--border); color: var(--muted); }
-    .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    .lines { font-size: 0.9rem; color: var(--muted); margin: 0; padding-left: 1rem; }
     .message { min-height: 1.2rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
   </style>
@@ -133,7 +135,14 @@
 
     <section class="card">
       <h2 id="role-title">Welcome</h2>
-      <p class="muted">You are signed in. Orders, reservations, menu and other sections will be added here in the next stages.</p>
+      <p class="muted">You are signed in.</p>
+    </section>
+
+    <!-- Visible to all active staff -->
+    <section class="card">
+      <h2>Orders</h2>
+      <p class="muted">Newest first. Change the status and press Save. Payment status is set automatically when a payment is verified.</p>
+      <div id="orders-list"></div>
     </section>
 
     <!-- Only visible to super admins -->
@@ -155,15 +164,21 @@
     var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
 
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    var me = { id: null };
+    var me = { id: null, role: null };
     var message = document.getElementById('message');
+    var STATUSES = ['pending', 'confirmed', 'preparing', 'ready', 'dispatched', 'completed', 'cancelled'];
 
     function $(id) { return document.getElementById(id); }
 
     function escapeHtml(value) {
-      return String(value).replace(/[&<>"']/g, function (c) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
       });
+    }
+
+    function naira(kobo) {
+      var amount = Math.round((kobo || 0) / 100);
+      return '\u20A6' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
 
     function say(text, ok) {
@@ -195,6 +210,86 @@
         .then(function () { clearStoredSession(); });
     }
 
+    /* ---------- Orders (all active staff) ---------- */
+
+    function loadOrders() {
+      client.from('orders')
+        .select('id, customer_name, customer_phone, customer_email, delivery_address, items, total_kobo, status, payment_status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(50)
+        .then(function (res) {
+          if (res.error) {
+            say('Could not load orders: ' + res.error.message);
+            return;
+          }
+          renderOrders(res.data || []);
+        });
+    }
+
+    function renderOrders(rows) {
+      if (!rows.length) {
+        $('orders-list').innerHTML = '<p class="muted">No orders yet.</p>';
+        return;
+      }
+
+      var html = '';
+      rows.forEach(function (o) {
+        var lines = (Array.isArray(o.items) ? o.items : []).map(function (it) {
+          return '<li>' + escapeHtml(it.qty) + ' x ' + escapeHtml(it.name) + '</li>';
+        }).join('');
+
+        var paid = o.payment_status === 'paid';
+        var when = new Date(o.created_at).toLocaleString();
+
+        var options = STATUSES.map(function (s) {
+          return '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' +
+            s.charAt(0).toUpperCase() + s.slice(1) + '</option>';
+        }).join('');
+
+        html += '<div class="item-row" data-order-id="' + escapeHtml(o.id) + '">' +
+          '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira(o.total_kobo) + '</div>' +
+          '<div class="muted">' + escapeHtml(when) + '</div>' +
+          '<div><span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span></div>' +
+          '<ul class="lines">' + lines + '</ul>' +
+          '<div class="muted">Phone: ' + escapeHtml(o.customer_phone) + '</div>' +
+          '<div class="muted">Email: ' + escapeHtml(o.customer_email) + '</div>' +
+          '<div class="muted">Address: ' + escapeHtml(o.delivery_address) + '</div>' +
+          '<div class="row-actions">' +
+            '<select class="status-select" aria-label="Order status">' + options + '</select>' +
+            '<button class="primary" type="button" data-action="save-status" data-id="' + escapeHtml(o.id) + '">Save</button>' +
+          '</div></div>';
+      });
+
+      $('orders-list').innerHTML = html;
+    }
+
+    $('orders-list').addEventListener('click', function (event) {
+      var btn = event.target.closest('button[data-action="save-status"]');
+      if (!btn || btn.disabled) return;
+
+      var row = btn.closest('[data-order-id]');
+      var id = btn.getAttribute('data-id');
+      var status = row.querySelector('.status-select').value;
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      // Only status and updated_at can be changed. The database blocks anything else.
+      client.from('orders')
+        .update({ status: status, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .then(function (res) {
+          btn.disabled = false;
+          btn.textContent = 'Save';
+          if (res.error) {
+            say('Could not update order: ' + res.error.message);
+            return;
+          }
+          say('Order status saved.', true);
+          loadOrders();
+        });
+    });
+
     /* ---------- Staff management (super admins only) ---------- */
 
     function loadStaff() {
@@ -220,7 +315,7 @@
         var id = row.user_id;
 
         if (!row.is_active) {
-          pendingHtml += '<div class="staff-row">' +
+          pendingHtml += '<div class="item-row">' +
             '<div class="who">' + email + '</div>' +
             '<div><span class="tag off">Pending approval</span></div>' +
             '<div class="row-actions">' +
@@ -235,7 +330,7 @@
         var nextRole = row.role === 'super_admin' ? 'staff' : 'super_admin';
         var nextRoleLabel = row.role === 'super_admin' ? 'Make staff' : 'Make super admin';
 
-        activeHtml += '<div class="staff-row">' +
+        activeHtml += '<div class="item-row">' +
           '<div class="who">' + email + (isMe ? ' (you)' : '') + '</div>' +
           '<div><span class="tag">' + roleLabel + '</span><span class="tag">Active</span></div>' +
           '<div class="row-actions">' +
@@ -258,17 +353,11 @@
       var request;
 
       if (action === 'approve') {
-        request = client.from('staff')
-          .update({ is_active: true, role: btn.getAttribute('data-role') })
-          .eq('user_id', id);
+        request = client.from('staff').update({ is_active: true, role: btn.getAttribute('data-role') }).eq('user_id', id);
       } else if (action === 'role') {
-        request = client.from('staff')
-          .update({ role: btn.getAttribute('data-role') })
-          .eq('user_id', id);
+        request = client.from('staff').update({ role: btn.getAttribute('data-role') }).eq('user_id', id);
       } else if (action === 'deactivate') {
-        request = client.from('staff')
-          .update({ is_active: false })
-          .eq('user_id', id);
+        request = client.from('staff').update({ is_active: false }).eq('user_id', id);
       } else if (action === 'remove') {
         if (!window.confirm('Remove this person from staff? They will lose dashboard access.')) return;
         request = client.from('staff').delete().eq('user_id', id);
@@ -319,11 +408,14 @@
           }
 
           me.id = session.user.id;
+          me.role = row.role;
 
           $('who').textContent = 'Signed in as ' + session.user.email;
           $('role-title').textContent = row.role === 'super_admin' ? 'Super Admin' : 'Staff';
           $('loading').classList.add('hidden');
           $('app').classList.remove('hidden');
+
+          loadOrders();
 
           if (row.role === 'super_admin') {
             $('staff-section').classList.remove('hidden');

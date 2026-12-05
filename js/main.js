@@ -1161,6 +1161,19 @@
     }
   }
 
+  // Opens early connections to Paystack, so the payment window starts sooner
+  function warmPaymentConnection() {
+    var hosts = ['https://js.paystack.co', 'https://api.paystack.co'];
+
+    for (var i = 0; i < hosts.length; i++) {
+      var link = document.createElement('link');
+      link.rel = 'preconnect';
+      link.href = hosts[i];
+      link.crossOrigin = 'anonymous';
+      document.head.appendChild(link);
+    }
+  }
+
   /* ---------- Loading screen (Home page only) ---------- */
 
   function splitNameIntoLetters(nameEl) {
@@ -1267,6 +1280,7 @@
   /* ---------- Start ---------- */
 
   upgradeWhatsAppLinks();
+  warmPaymentConnection();
   initTheme();
   initNavigation();
   initSheets();

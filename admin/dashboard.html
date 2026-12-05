@@ -80,7 +80,7 @@
       font-size: 1.1rem;
       font-weight: 600;
     }
-    button, select {
+    button {
       padding: 0.55rem 0.9rem;
       border: 1px solid var(--accent);
       border-radius: 10px;
@@ -90,38 +90,61 @@
       font-size: 0.9rem;
       cursor: pointer;
     }
-    select { color: var(--text); border-color: var(--border); background: var(--surface-2); }
     button.primary { background: var(--accent); color: var(--on-accent); }
-    button.saved {
-      border-color: var(--ok);
-      color: var(--ok);
-      background: transparent;
-    }
+    button.saved { border-color: var(--ok); color: var(--ok); }
     button.saved:disabled { opacity: 1; cursor: default; }
     button.danger { border-color: var(--error); color: var(--error); }
-    button:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
     .item-row {
       display: grid;
-      gap: 0.5rem;
-      padding: 0.85rem;
-      margin-top: 0.6rem;
+      gap: 0.6rem;
+      padding: 1rem;
+      margin-top: 0.7rem;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       background: var(--surface-2);
     }
-    .item-row .who { font-weight: 500; word-break: break-word; }
+    .item-row .who { font-weight: 500; word-break: break-word; font-size: 1rem; }
     .tag {
       display: inline-block;
-      padding: 0.1rem 0.55rem;
+      padding: 0.1rem 0.6rem;
       margin-right: 0.3rem;
       border: 1px solid var(--accent);
       border-radius: 999px;
       font-size: 0.72rem;
       color: var(--accent);
+      letter-spacing: 0.04em;
     }
     .tag.off { border-color: var(--border); color: var(--muted); }
     .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .lines { font-size: 0.9rem; color: var(--muted); margin: 0; padding-left: 1rem; }
+
+    /* Status picker: pill buttons instead of a native dropdown */
+    .status-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 0.3rem;
+    }
+    .segments { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .seg {
+      padding: 0.45rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 500;
+    }
+    .seg:hover { border-color: var(--accent); color: var(--text); }
+    .seg.is-on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+    }
+
     .message { min-height: 1.2rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
   </style>
@@ -147,7 +170,7 @@
     <!-- Visible to all active staff -->
     <section class="card">
       <h2>Orders</h2>
-      <p class="muted">Newest first. Change the status and press Save. Payment status is set automatically when a payment is verified.</p>
+      <p class="muted">Newest first. Choose a status, then press Save. Payment status is set automatically when a payment is verified.</p>
       <div id="orders-list"></div>
     </section>
 
@@ -179,8 +202,12 @@
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var me = { id: null, role: null };
     var message = document.getElementById('message');
-    var ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'ready', 'dispatched', 'completed', 'cancelled'];
-    var RESERVATION_STATUSES = ['awaiting', 'confirmed', 'declined'];
+
+    var ORDER_STATUSES = [
+      ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['preparing', 'Preparing'],
+      ['ready', 'Ready'], ['dispatched', 'Dispatched'], ['completed', 'Completed'], ['cancelled', 'Cancelled']
+    ];
+    var RESERVATION_STATUSES = [['awaiting', 'Awaiting'], ['confirmed', 'Confirmed'], ['declined', 'Declined']];
 
     function $(id) { return document.getElementById(id); }
 
@@ -195,22 +222,35 @@
       return '\u20A6' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
 
-    function capitalise(s) {
-      return s.charAt(0).toUpperCase() + s.slice(1);
-    }
-
     function say(text, ok) {
       message.textContent = text;
       message.classList.toggle('ok', !!ok);
     }
 
-    // Button state for a row: "Saved ✓" while the dropdown matches the stored status,
-    // otherwise "Save" so the change can be stored.
-    function syncRowButton(select) {
-      var row = select.closest('.item-row');
-      var btn = row.querySelector('button[data-action]');
-      var unchanged = select.value === select.getAttribute('data-current');
+    // Builds a row of pill buttons. The chosen status is highlighted.
+    function segmentsHtml(options, current) {
+      return '<div class="segments" role="group" aria-label="Status">' +
+        options.map(function (o) {
+          var on = o[0] === current;
+          return '<button type="button" class="seg' + (on ? ' is-on' : '') + '" data-status="' + o[0] + '" aria-pressed="' + on + '">' +
+            o[1] + '</button>';
+        }).join('') +
+        '</div>';
+    }
 
+    // Keeps the Save / Saved button in step with the chosen status
+    function syncRow(row) {
+      var selected = row.getAttribute('data-selected');
+      var stored = row.getAttribute('data-current');
+      var unchanged = selected === stored;
+
+      row.querySelectorAll('.seg').forEach(function (seg) {
+        var on = seg.getAttribute('data-status') === selected;
+        seg.classList.toggle('is-on', on);
+        seg.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+
+      var btn = row.querySelector('button[data-save]');
       btn.disabled = unchanged;
       btn.classList.toggle('saved', unchanged);
       btn.classList.toggle('primary', !unchanged);
@@ -268,13 +308,9 @@
         var lines = (Array.isArray(o.items) ? o.items : []).map(function (it) {
           return '<li>' + escapeHtml(it.qty) + ' x ' + escapeHtml(it.name) + '</li>';
         }).join('');
-
         var paid = o.payment_status === 'paid';
-        var options = ORDER_STATUSES.map(function (s) {
-          return '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' + capitalise(s) + '</option>';
-        }).join('');
 
-        html += '<div class="item-row" data-order-id="' + escapeHtml(o.id) + '">' +
+        html += '<div class="item-row" data-order-id="' + escapeHtml(o.id) + '" data-current="' + escapeHtml(o.status) + '" data-selected="' + escapeHtml(o.status) + '">' +
           '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira(o.total_kobo) + '</div>' +
           '<div class="muted">' + escapeHtml(new Date(o.created_at).toLocaleString()) + '</div>' +
           '<div><span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span></div>' +
@@ -282,28 +318,31 @@
           '<div class="muted">Phone: ' + escapeHtml(o.customer_phone) + '</div>' +
           '<div class="muted">Email: ' + escapeHtml(o.customer_email) + '</div>' +
           '<div class="muted">Address: ' + escapeHtml(o.delivery_address) + '</div>' +
+          '<div class="status-label">Status</div>' +
+          segmentsHtml(ORDER_STATUSES, o.status) +
           '<div class="row-actions">' +
-            '<select class="status-select" data-current="' + escapeHtml(o.status) + '" aria-label="Order status">' + options + '</select>' +
-            '<button class="saved" type="button" data-action="save-status" data-id="' + escapeHtml(o.id) + '" disabled>Saved ✓</button>' +
+            '<button type="button" class="saved" data-save="order" data-id="' + escapeHtml(o.id) + '" disabled>Saved ✓</button>' +
           '</div></div>';
       });
 
       $('orders-list').innerHTML = html;
     }
 
-    $('orders-list').addEventListener('change', function (event) {
-      if (event.target.classList.contains('status-select')) {
-        syncRowButton(event.target);
-      }
-    });
-
     $('orders-list').addEventListener('click', function (event) {
-      var btn = event.target.closest('button[data-action="save-status"]');
+      var seg = event.target.closest('.seg');
+      if (seg) {
+        var row = seg.closest('[data-order-id]');
+        row.setAttribute('data-selected', seg.getAttribute('data-status'));
+        syncRow(row);
+        return;
+      }
+
+      var btn = event.target.closest('button[data-save="order"]');
       if (!btn || btn.disabled) return;
 
-      var row = btn.closest('[data-order-id]');
+      var orderRow = btn.closest('[data-order-id]');
       var id = btn.getAttribute('data-id');
-      var status = row.querySelector('.status-select').value;
+      var status = orderRow.getAttribute('data-selected');
 
       btn.disabled = true;
       btn.textContent = 'Saving...';
@@ -348,38 +387,39 @@
 
       var html = '';
       rows.forEach(function (r) {
-        var options = RESERVATION_STATUSES.map(function (s) {
-          return '<option value="' + s + '"' + (s === r.status ? ' selected' : '') + '>' + capitalise(s) + '</option>';
-        }).join('');
+        var confirmed = r.status === 'confirmed';
 
-        html += '<div class="item-row" data-reservation-id="' + escapeHtml(r.id) + '">' +
+        html += '<div class="item-row" data-reservation-id="' + escapeHtml(r.id) + '" data-current="' + escapeHtml(r.status) + '" data-selected="' + escapeHtml(r.status) + '">' +
           '<div class="who">' + escapeHtml(r.customer_name) + ' · ' + escapeHtml(r.guests) + ' guest(s)</div>' +
           '<div>' + escapeHtml(r.reservation_date) + ' at ' + escapeHtml(r.reservation_time) + '</div>' +
           '<div class="muted">Phone: ' + escapeHtml(r.customer_phone) + '</div>' +
           (r.notes ? '<div class="muted">Notes: ' + escapeHtml(r.notes) + '</div>' : '') +
-          '<div><span class="tag' + (r.status === 'confirmed' ? '' : ' off') + '">' + capitalise(r.status) + '</span></div>' +
+          '<div><span class="tag' + (confirmed ? '' : ' off') + '">' + escapeHtml(r.status.charAt(0).toUpperCase() + r.status.slice(1)) + '</span></div>' +
+          '<div class="status-label">Decision</div>' +
+          segmentsHtml(RESERVATION_STATUSES, r.status) +
           '<div class="row-actions">' +
-            '<select class="status-select" data-current="' + escapeHtml(r.status) + '" aria-label="Reservation status">' + options + '</select>' +
-            '<button class="saved" type="button" data-action="save-reservation" data-id="' + escapeHtml(r.id) + '" disabled>Saved ✓</button>' +
+            '<button type="button" class="saved" data-save="reservation" data-id="' + escapeHtml(r.id) + '" disabled>Saved ✓</button>' +
           '</div></div>';
       });
 
       $('reservations-list').innerHTML = html;
     }
 
-    $('reservations-list').addEventListener('change', function (event) {
-      if (event.target.classList.contains('status-select')) {
-        syncRowButton(event.target);
-      }
-    });
-
     $('reservations-list').addEventListener('click', function (event) {
-      var btn = event.target.closest('button[data-action="save-reservation"]');
+      var seg = event.target.closest('.seg');
+      if (seg) {
+        var row = seg.closest('[data-reservation-id]');
+        row.setAttribute('data-selected', seg.getAttribute('data-status'));
+        syncRow(row);
+        return;
+      }
+
+      var btn = event.target.closest('button[data-save="reservation"]');
       if (!btn || btn.disabled) return;
 
-      var row = btn.closest('[data-reservation-id]');
+      var resRow = btn.closest('[data-reservation-id]');
       var id = btn.getAttribute('data-id');
-      var status = row.querySelector('.status-select').value;
+      var status = resRow.getAttribute('data-selected');
 
       btn.disabled = true;
       btn.textContent = 'Saving...';

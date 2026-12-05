@@ -16,6 +16,7 @@
       --muted: #6B6259;
       --accent: #B4472A;
       --on-accent: #FFFFFF;
+      --error: #9B2C1A;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -26,6 +27,7 @@
         --muted: #A79C8E;
         --accent: #E8853C;
         --on-accent: #1A0F08;
+        --error: #F2A07E;
       }
     }
     * { box-sizing: border-box; }
@@ -77,13 +79,14 @@
       padding: 0.6rem 1rem;
       border: 1px solid var(--accent);
       border-radius: 10px;
-      background: var(--accent);
-      color: var(--on-accent);
+      background: transparent;
+      color: var(--accent);
       font: inherit;
       font-size: 0.9rem;
       cursor: pointer;
     }
-    button.ghost { background: transparent; color: var(--accent); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .message { min-height: 1.2rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--error); }
   </style>
 </head>
 <body>
@@ -95,8 +98,9 @@
         <h1>Admin Dashboard</h1>
         <p class="muted" id="who"></p>
       </div>
-      <button class="ghost" id="sign-out" type="button">Sign out</button>
+      <button id="sign-out" type="button">Sign out</button>
     </header>
+    <p class="message" id="message" role="alert"></p>
 
     <section class="card">
       <h2>Welcome</h2>
@@ -107,21 +111,23 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script>
     // Use the same values as login.html.
-    var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
-    var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
+    var SUPABASE_URL = 'PASTE_PROJECT_URL_HERE';
+    var SUPABASE_KEY = 'PASTE_PUBLISHABLE_KEY_HERE';
 
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var signOutButton = document.getElementById('sign-out');
+    var message = document.getElementById('message');
 
-    function sendToLogin() {
+    function goToLogin() {
       window.location.replace('login.html');
     }
 
-    // Check the session before showing anything
+    // Show the dashboard only when a session exists
     client.auth.getSession().then(function (result) {
       var session = result.data.session;
 
       if (!session) {
-        sendToLogin();
+        goToLogin();
         return;
       }
 
@@ -130,15 +136,21 @@
       document.getElementById('app').classList.remove('hidden');
     });
 
-    // Send the user back to login if the session ends
-    client.auth.onAuthStateChange(function (event, session) {
-      if (event === 'SIGNED_OUT' || !session) {
-        sendToLogin();
-      }
-    });
+    // Sign out: clear this phone's session first, then go to the sign-in page
+    signOutButton.addEventListener('click', function () {
+      message.textContent = '';
+      signOutButton.disabled = true;
+      signOutButton.textContent = 'Signing out...';
 
-    document.getElementById('sign-out').addEventListener('click', function () {
-      client.auth.signOut();
+      client.auth.signOut({ scope: 'local' })
+        .then(function () {
+          goToLogin();
+        })
+        .catch(function () {
+          message.textContent = 'Could not sign out. Please close this tab and try again.';
+          signOutButton.disabled = false;
+          signOutButton.textContent = 'Sign out';
+        });
     });
   </script>
 </body>

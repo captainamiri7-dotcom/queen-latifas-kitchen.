@@ -96,6 +96,18 @@
     button.danger { border-color: var(--error); color: var(--error); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
+    input, textarea {
+      font: inherit;
+      font-size: 0.95rem;
+      width: 100%;
+      padding: 0.6rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
     .item-row {
       display: grid;
       gap: 0.6rem;
@@ -120,7 +132,6 @@
     .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .lines { font-size: 0.9rem; color: var(--muted); margin: 0; padding-left: 1rem; }
 
-    /* Status picker: pill buttons instead of a native dropdown */
     .status-label {
       font-size: 0.72rem;
       letter-spacing: 0.16em;
@@ -128,6 +139,14 @@
       color: var(--muted);
       margin-top: 0.3rem;
     }
+    .mini {
+      display: grid;
+      gap: 0.3rem;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .fields { display: grid; gap: 0.6rem; }
     .segments { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     .seg {
       padding: 0.45rem 0.9rem;
@@ -145,8 +164,19 @@
       color: var(--on-accent);
     }
 
+    .add-box {
+      margin-top: 1rem;
+      padding: 1rem;
+      border: 1px dashed var(--accent);
+      border-radius: 14px;
+    }
+
     .message { min-height: 1.2rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
+
+    @media (min-width: 640px) {
+      .fields { grid-template-columns: 1fr 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -165,6 +195,40 @@
     <section class="card">
       <h2 id="role-title">Welcome</h2>
       <p class="muted">You are signed in.</p>
+    </section>
+
+    <!-- Visible to all active staff -->
+    <section class="card">
+      <h2>Menu</h2>
+      <p class="muted">Changes appear on the public menu. Unavailable dishes are hidden from customers but stay here.</p>
+
+      <!-- Super admins only -->
+      <div class="add-box hidden" id="add-box">
+        <h3>Add a dish</h3>
+        <div class="fields">
+          <label class="mini">Dish name
+            <input type="text" id="new-name" maxlength="60" placeholder="e.g. Chef's Pepper Soup">
+          </label>
+          <label class="mini">Category
+            <input type="text" id="new-category" maxlength="40" list="category-options" placeholder="e.g. Soups">
+          </label>
+          <label class="mini">Price (₦)
+            <input type="number" id="new-price" min="0" max="1000000" step="50" inputmode="numeric" placeholder="e.g. 2800">
+          </label>
+          <label class="mini">Photo file name (optional)
+            <input type="text" id="new-image" maxlength="80" placeholder="e.g. soup-1.jpg">
+          </label>
+        </div>
+        <label class="mini" style="margin-top:0.6rem;">Description
+          <textarea id="new-desc" rows="2" maxlength="200" placeholder="A short line about the dish"></textarea>
+        </label>
+        <div class="row-actions" style="margin-top:0.7rem;">
+          <button class="primary" type="button" id="add-dish-btn">Add dish</button>
+        </div>
+        <datalist id="category-options"></datalist>
+      </div>
+
+      <div id="menu-list"></div>
     </section>
 
     <!-- Visible to all active staff -->
@@ -202,12 +266,16 @@
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var me = { id: null, role: null };
     var message = document.getElementById('message');
+    var menuCount = 0;
 
     var ORDER_STATUSES = [
       ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['preparing', 'Preparing'],
       ['ready', 'Ready'], ['dispatched', 'Dispatched'], ['completed', 'Completed'], ['cancelled', 'Cancelled']
     ];
-        var RESERVATION_STATUSES = [['awaiting', 'Awaiting'], ['cancel_requested', 'Cancel requested'], ['confirmed', 'Confirmed'], ['declined', 'Declined'], ['cancelled', 'Cancelled']];
+    var RESERVATION_STATUSES = [
+      ['awaiting', 'Awaiting'], ['cancel_requested', 'Cancel requested'],
+      ['confirmed', 'Confirmed'], ['declined', 'Declined'], ['cancelled', 'Cancelled']
+    ];
 
     function $(id) { return document.getElementById(id); }
 
@@ -217,9 +285,17 @@
       });
     }
 
-    function naira(kobo) {
-      var amount = Math.round((kobo || 0) / 100);
-      return '\u20A6' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    function naira(amount) {
+      var n = Math.round(amount || 0);
+      return '\u20A6' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function nairaFromKobo(kobo) {
+      return naira((kobo || 0) / 100);
+    }
+
+    function capitalise(s) {
+      return s.charAt(0).toUpperCase() + s.slice(1);
     }
 
     function say(text, ok) {
@@ -281,6 +357,206 @@
         .then(function () { clearStoredSession(); });
     }
 
+    /* ---------- Menu (all active staff; add and remove for super admins) ---------- */
+
+    function loadMenu() {
+      client.from('menu_items')
+        .select('id, name, category, price_naira, description, image_file, available, sort_order')
+        .order('sort_order', { ascending: true })
+        .then(function (res) {
+          if (res.error) {
+            say('Could not load the menu: ' + res.error.message);
+            return;
+          }
+          renderMenu(res.data || []);
+        });
+    }
+
+    function renderMenu(rows) {
+      menuCount = rows.length;
+      var isSuper = me.role === 'super_admin';
+
+      // Suggest existing categories when adding a dish
+      var cats = [];
+      rows.forEach(function (r) {
+        if (cats.indexOf(r.category) === -1) cats.push(r.category);
+      });
+      $('category-options').innerHTML = cats.map(function (c) {
+        return '<option value="' + escapeHtml(c) + '"></option>';
+      }).join('');
+
+      if (!rows.length) {
+        $('menu-list').innerHTML = '<p class="muted">No dishes yet. Add the first one above.</p>';
+        return;
+      }
+
+      var html = '';
+      rows.forEach(function (m) {
+        var priceVal = m.price_naira;
+        var descVal = m.description || '';
+
+        html += '<div class="item-row" data-menu-id="' + escapeHtml(m.id) + '"' +
+          ' data-orig-price="' + priceVal + '"' +
+          ' data-orig-desc="' + escapeHtml(descVal) + '"' +
+          ' data-orig-available="' + (m.available ? 'true' : 'false') + '"' +
+          ' data-selected-available="' + (m.available ? 'true' : 'false') + '">' +
+          '<div class="who">' + escapeHtml(m.name) + '</div>' +
+          '<div><span class="tag">' + escapeHtml(m.category) + '</span>' +
+            (m.available ? '' : '<span class="tag off">Unavailable</span>') + '</div>' +
+          '<div class="fields">' +
+            '<label class="mini">Price (₦)' +
+              '<input type="number" class="menu-price" min="0" max="1000000" step="50" inputmode="numeric" value="' + priceVal + '">' +
+            '</label>' +
+            '<label class="mini">Description' +
+              '<input type="text" class="menu-desc" maxlength="200" value="' + escapeHtml(descVal) + '">' +
+            '</label>' +
+          '</div>' +
+          '<div class="status-label">Availability</div>' +
+          '<div class="segments" role="group" aria-label="Availability">' +
+            '<button type="button" class="seg' + (m.available ? ' is-on' : '') + '" data-available="true" aria-pressed="' + m.available + '">Available</button>' +
+            '<button type="button" class="seg' + (!m.available ? ' is-on' : '') + '" data-available="false" aria-pressed="' + !m.available + '">Unavailable</button>' +
+          '</div>' +
+          '<div class="row-actions">' +
+            '<button type="button" class="saved" data-save="menu" disabled>Saved ✓</button>' +
+            (isSuper ? '<button type="button" class="danger" data-remove-dish="' + escapeHtml(m.id) + '">Remove</button>' : '') +
+          '</div></div>';
+      });
+
+      $('menu-list').innerHTML = html;
+    }
+
+    // Compares the row with what is stored and updates the Save button
+    function syncMenuRow(row) {
+      var price = parseInt(row.querySelector('.menu-price').value, 10);
+      var desc = row.querySelector('.menu-desc').value.trim();
+      var avail = row.getAttribute('data-selected-available');
+
+      var changed =
+        String(price) !== row.getAttribute('data-orig-price') ||
+        desc !== row.getAttribute('data-orig-desc') ||
+        avail !== row.getAttribute('data-orig-available');
+
+      row.querySelectorAll('[data-available]').forEach(function (seg) {
+        var on = seg.getAttribute('data-available') === avail;
+        seg.classList.toggle('is-on', on);
+        seg.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+
+      var btn = row.querySelector('button[data-save="menu"]');
+      btn.disabled = !changed;
+      btn.classList.toggle('saved', !changed);
+      btn.classList.toggle('primary', changed);
+      btn.textContent = changed ? 'Save' : 'Saved ✓';
+    }
+
+    $('menu-list').addEventListener('input', function (event) {
+      var row = event.target.closest('[data-menu-id]');
+      if (row) syncMenuRow(row);
+    });
+
+    $('menu-list').addEventListener('click', function (event) {
+      var seg = event.target.closest('[data-available]');
+      if (seg) {
+        var segRow = seg.closest('[data-menu-id]');
+        segRow.setAttribute('data-selected-available', seg.getAttribute('data-available'));
+        syncMenuRow(segRow);
+        return;
+      }
+
+      var removeBtn = event.target.closest('button[data-remove-dish]');
+      if (removeBtn) {
+        if (!window.confirm('Remove this dish from the menu? It will disappear from the public menu.')) return;
+        client.from('menu_items').delete().eq('id', removeBtn.getAttribute('data-remove-dish'))
+          .then(function (res) {
+            if (res.error) {
+              say('Could not remove the dish: ' + res.error.message);
+              return;
+            }
+            say('Dish removed.', true);
+            loadMenu();
+          });
+        return;
+      }
+
+      var saveBtn = event.target.closest('button[data-save="menu"]');
+      if (!saveBtn || saveBtn.disabled) return;
+
+      var row = saveBtn.closest('[data-menu-id]');
+      var price = parseInt(row.querySelector('.menu-price').value, 10);
+      var desc = row.querySelector('.menu-desc').value.trim();
+
+      if (isNaN(price) || price < 0 || price > 1000000) {
+        say('Please enter a valid price between 0 and 1,000,000.');
+        return;
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      // Only these columns can be changed. The database blocks anything else.
+      client.from('menu_items')
+        .update({
+          price_naira: price,
+          description: desc || null,
+          available: row.getAttribute('data-selected-available') === 'true',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', row.getAttribute('data-menu-id'))
+        .then(function (res) {
+          if (res.error) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Save';
+            say('Could not save the dish: ' + res.error.message);
+            return;
+          }
+          say('Dish saved.', true);
+          loadMenu();
+        });
+    });
+
+    // Adding a dish (super admins only, enforced by the database)
+    $('add-dish-btn').addEventListener('click', function () {
+      var name = $('new-name').value.trim();
+      var category = $('new-category').value.trim();
+      var price = parseInt($('new-price').value, 10);
+      var desc = $('new-desc').value.trim();
+      var image = $('new-image').value.trim();
+
+      if (name.length < 2) { say('Please enter the dish name.'); return; }
+      if (category.length < 2) { say('Please enter a category, such as Main dishes or Soups.'); return; }
+      if (isNaN(price) || price < 0 || price > 1000000) { say('Please enter a valid price.'); return; }
+
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Adding...';
+
+      client.from('menu_items')
+        .insert({
+          name: name,
+          category: category,
+          price_naira: price,
+          description: desc || null,
+          image_file: image || null,
+          available: true,
+          sort_order: menuCount + 1
+        })
+        .then(function (res) {
+          btn.disabled = false;
+          btn.textContent = 'Add dish';
+          if (res.error) {
+            say('Could not add the dish: ' + res.error.message);
+            return;
+          }
+          $('new-name').value = '';
+          $('new-category').value = '';
+          $('new-price').value = '';
+          $('new-desc').value = '';
+          $('new-image').value = '';
+          say('Dish added to the menu.', true);
+          loadMenu();
+        });
+    });
+
     /* ---------- Orders (all active staff) ---------- */
 
     function loadOrders() {
@@ -311,7 +587,7 @@
         var paid = o.payment_status === 'paid';
 
         html += '<div class="item-row" data-order-id="' + escapeHtml(o.id) + '" data-current="' + escapeHtml(o.status) + '" data-selected="' + escapeHtml(o.status) + '">' +
-          '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira(o.total_kobo) + '</div>' +
+          '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + nairaFromKobo(o.total_kobo) + '</div>' +
           '<div class="muted">' + escapeHtml(new Date(o.created_at).toLocaleString()) + '</div>' +
           '<div><span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span></div>' +
           '<ul class="lines">' + lines + '</ul>' +
@@ -388,13 +664,14 @@
       var html = '';
       rows.forEach(function (r) {
         var confirmed = r.status === 'confirmed';
+        var label = capitalise(r.status.replace('_', ' '));
 
         html += '<div class="item-row" data-reservation-id="' + escapeHtml(r.id) + '" data-current="' + escapeHtml(r.status) + '" data-selected="' + escapeHtml(r.status) + '">' +
           '<div class="who">' + escapeHtml(r.customer_name) + ' · ' + escapeHtml(r.guests) + ' guest(s)</div>' +
           '<div>' + escapeHtml(r.reservation_date) + ' at ' + escapeHtml(r.reservation_time) + '</div>' +
           '<div class="muted">Phone: ' + escapeHtml(r.customer_phone) + '</div>' +
           (r.notes ? '<div class="muted">Notes: ' + escapeHtml(r.notes) + '</div>' : '') +
-          '<div><span class="tag' + (confirmed ? '' : ' off') + '">' + escapeHtml(r.status.charAt(0).toUpperCase() + r.status.slice(1)) + '</span></div>' +
+          '<div><span class="tag' + (confirmed ? '' : ' off') + '">' + escapeHtml(label) + '</span></div>' +
           '<div class="status-label">Decision</div>' +
           segmentsHtml(RESERVATION_STATUSES, r.status) +
           '<div class="row-actions">' +
@@ -565,13 +842,15 @@
           $('loading').classList.add('hidden');
           $('app').classList.remove('hidden');
 
-          loadOrders();
-          loadReservations();
-
           if (row.role === 'super_admin') {
+            $('add-box').classList.remove('hidden');
             $('staff-section').classList.remove('hidden');
             loadStaff();
           }
+
+          loadMenu();
+          loadOrders();
+          loadReservations();
         });
     });
 

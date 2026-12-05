@@ -11,21 +11,27 @@
     :root {
       --bg: #FAF7F2;
       --surface: #FFFFFF;
+      --surface-2: #FAF7F2;
       --border: #E5DFD6;
       --text: #1F1B16;
       --muted: #6B6259;
       --accent: #B4472A;
+      --on-accent: #FFFFFF;
       --error: #9B2C1A;
+      --ok: #3E6B3A;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --bg: #14110E;
         --surface: #1E1A16;
+        --surface-2: #26211C;
         --border: #332C25;
         --text: #EDE7DF;
         --muted: #A79C8E;
         --accent: #E8853C;
+        --on-accent: #1A0F08;
         --error: #F2A07E;
+        --ok: #9BD596;
       }
     }
     * { box-sizing: border-box; }
@@ -37,7 +43,7 @@
       color: var(--text);
       font-family: 'DM Sans', system-ui, sans-serif;
     }
-    .loading { display: grid; place-items: center; min-height: 80vh; color: var(--muted); }
+    .loading { display: grid; place-items: center; min-height: 80vh; color: var(--muted); text-align: center; }
     .hidden { display: none !important; }
     header {
       display: flex;
@@ -68,18 +74,57 @@
       font-size: 1.3rem;
       font-weight: 600;
     }
-    button {
-      padding: 0.6rem 1rem;
-      border: 1px solid var(--accent);
-      border-radius: 10px;
-      background: transparent;
-      color: var(--accent);
+    button, select, input {
       font: inherit;
       font-size: 0.9rem;
+      border-radius: 10px;
+      color: var(--text);
+    }
+    button {
+      padding: 0.55rem 0.9rem;
+      border: 1px solid var(--accent);
+      background: transparent;
+      color: var(--accent);
       cursor: pointer;
     }
-    button:disabled { opacity: 0.6; cursor: wait; }
+    button.primary { background: var(--accent); color: var(--on-accent); }
+    button.danger { border-color: var(--error); color: var(--error); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.ghost { border-color: var(--accent); }
+    input, select {
+      padding: 0.6rem 0.8rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      width: 100%;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .form-grid { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
+    .staff-row {
+      display: grid;
+      gap: 0.5rem;
+      padding: 0.85rem;
+      margin-top: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+    }
+    .staff-row .who { font-weight: 500; word-break: break-all; }
+    .tag {
+      display: inline-block;
+      padding: 0.1rem 0.55rem;
+      margin-right: 0.3rem;
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      font-size: 0.72rem;
+      color: var(--accent);
+    }
+    .tag.off { border-color: var(--border); color: var(--muted); }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     .message { min-height: 1.2rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--error); }
+    .message.ok { color: var(--ok); }
+    @media (min-width: 640px) {
+      .form-grid { grid-template-columns: 2fr 2fr 1fr auto; align-items: end; }
+    }
   </style>
 </head>
 <body>
@@ -97,7 +142,25 @@
 
     <section class="card">
       <h2 id="role-title">Welcome</h2>
-      <p class="muted">You are signed in. The orders, reservations, menu, and other sections will be added here in the next stages.</p>
+      <p class="muted">You are signed in. Orders, reservations, menu and other sections will be added here in the next stages.</p>
+    </section>
+
+    <!-- Only visible to super admins -->
+    <section class="card hidden" id="staff-section">
+      <h2>Staff</h2>
+      <p class="muted">Add a staff member by their user ID from Authentication → Users. They must already have an account.</p>
+
+      <form id="add-form" class="form-grid" novalidate>
+        <input type="email" id="new-email" placeholder="Email" autocomplete="off" required>
+        <input type="text" id="new-uid" placeholder="User ID (UID)" autocomplete="off" required>
+        <select id="new-role">
+          <option value="staff">Staff</option>
+          <option value="super_admin">Super admin</option>
+        </select>
+        <button class="primary" type="submit">Add</button>
+      </form>
+
+      <div id="staff-list"></div>
     </section>
   </main>
 
@@ -108,8 +171,21 @@
     var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
 
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    var signOutButton = document.getElementById('sign-out');
+    var me = { id: null, role: null };
     var message = document.getElementById('message');
+
+    function $(id) { return document.getElementById(id); }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function say(text, ok) {
+      message.textContent = text;
+      message.classList.toggle('ok', !!ok);
+    }
 
     function clearStoredSession() {
       [window.localStorage, window.sessionStorage].forEach(function (store) {
@@ -128,15 +204,111 @@
     }
 
     function showDenied() {
-      document.getElementById('loading').classList.add('hidden');
-      document.getElementById('app').classList.add('hidden');
-      document.getElementById('loading').textContent = 'Access denied. Your account is not set up as staff.';
-      document.getElementById('loading').classList.remove('hidden');
+      $('app').classList.add('hidden');
+      $('loading').textContent = 'Access denied. Your account is not set up as staff.';
+      $('loading').classList.remove('hidden');
       client.auth.signOut({ scope: 'local' }).catch(function () {})
         .then(function () { clearStoredSession(); });
     }
 
-    // 1. Need a session. 2. Need an active row in staff. Only then show the dashboard.
+    /* ---------- Staff management (super admins only) ---------- */
+
+    function loadStaff() {
+      client.from('staff')
+        .select('user_id, email, role, is_active')
+        .order('created_at', { ascending: true })
+        .then(function (res) {
+          if (res.error) {
+            say('Could not load staff: ' + res.error.message);
+            return;
+          }
+          renderStaff(res.data || []);
+        });
+    }
+
+    function renderStaff(rows) {
+      var html = '';
+      rows.forEach(function (row) {
+        var isMe = row.user_id === me.id;
+        var roleLabel = row.role === 'super_admin' ? 'Super admin' : 'Staff';
+        var statusLabel = row.is_active ? 'Active' : 'Deactivated';
+
+        html += '<div class="staff-row">' +
+          '<div class="who">' + escapeHtml(row.email) + (isMe ? ' (you)' : '') + '</div>' +
+          '<div><span class="tag">' + roleLabel + '</span>' +
+          '<span class="tag' + (row.is_active ? '' : ' off') + '">' + statusLabel + '</span></div>' +
+          '<div class="row-actions">' +
+            '<button type="button" data-action="role" data-id="' + row.user_id + '" data-role="' +
+              (row.role === 'super_admin' ? 'staff' : 'super_admin') + '"' + (isMe ? ' disabled' : '') + '>' +
+              (row.role === 'super_admin' ? 'Make staff' : 'Make super admin') + '</button>' +
+            '<button type="button" data-action="toggle" data-id="' + row.user_id + '" data-active="' +
+              (row.is_active ? 'false' : 'true') + '"' + (isMe ? ' disabled' : '') + '>' +
+              (row.is_active ? 'Deactivate' : 'Activate') + '</button>' +
+            '<button type="button" class="danger" data-action="remove" data-id="' + row.user_id + '"' +
+              (isMe ? ' disabled' : '') + '>Remove</button>' +
+          '</div></div>';
+      });
+      $('staff-list').innerHTML = html || '<p class="muted">No staff yet.</p>';
+    }
+
+    $('add-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var email = $('new-email').value.trim();
+      var uid = $('new-uid').value.trim();
+      var role = $('new-role').value;
+
+      if (!email || !uid) {
+        say('Please enter the email and the user ID.');
+        return;
+      }
+
+      client.from('staff')
+        .insert({ user_id: uid, email: email, role: role, is_active: true })
+        .then(function (res) {
+          if (res.error) {
+            say(res.error.code === '23505'
+              ? 'That user is already on the staff list.'
+              : 'Could not add staff: ' + res.error.message);
+            return;
+          }
+          $('new-email').value = '';
+          $('new-uid').value = '';
+          say('Staff member added.', true);
+          loadStaff();
+        });
+    });
+
+    $('staff-list').addEventListener('click', function (event) {
+      var btn = event.target.closest('button[data-action]');
+      if (!btn || btn.disabled) return;
+
+      var id = btn.getAttribute('data-id');
+      var action = btn.getAttribute('data-action');
+      var request;
+
+      if (action === 'role') {
+        request = client.from('staff').update({ role: btn.getAttribute('data-role') }).eq('user_id', id);
+      } else if (action === 'toggle') {
+        request = client.from('staff').update({ is_active: btn.getAttribute('data-active') === 'true' }).eq('user_id', id);
+      } else if (action === 'remove') {
+        if (!window.confirm('Remove this staff member? They will lose dashboard access.')) return;
+        request = client.from('staff').delete().eq('user_id', id);
+      } else {
+        return;
+      }
+
+      request.then(function (res) {
+        if (res.error) {
+          say('Could not update staff: ' + res.error.message);
+          return;
+        }
+        say('Staff list updated.', true);
+        loadStaff();
+      });
+    });
+
+    /* ---------- Access check and sign-out ---------- */
+
     client.auth.getSession().then(function (result) {
       var session = result.data.session;
       if (!session) {
@@ -151,9 +323,9 @@
         .maybeSingle()
         .then(function (res) {
           if (res.error) {
-            message.textContent = 'Could not check your access. Please try again.';
-            document.getElementById('loading').classList.add('hidden');
-            document.getElementById('app').classList.remove('hidden');
+            say('Could not check your access. Please try again.');
+            $('loading').classList.add('hidden');
+            $('app').classList.remove('hidden');
             return;
           }
 
@@ -163,20 +335,25 @@
             return;
           }
 
-          document.getElementById('who').textContent =
-            'Signed in as ' + session.user.email;
-          document.getElementById('role-title').textContent =
-            row.role === 'super_admin' ? 'Super Admin' : 'Staff';
-          document.getElementById('loading').classList.add('hidden');
-          document.getElementById('app').classList.remove('hidden');
+          me.id = session.user.id;
+          me.role = row.role;
+
+          $('who').textContent = 'Signed in as ' + session.user.email;
+          $('role-title').textContent = row.role === 'super_admin' ? 'Super Admin' : 'Staff';
+          $('loading').classList.add('hidden');
+          $('app').classList.remove('hidden');
+
+          if (row.role === 'super_admin') {
+            $('staff-section').classList.remove('hidden');
+            loadStaff();
+          }
         });
     });
 
-    // Sign out: tell Supabase, clear this phone's copy either way, then go to sign-in
-    signOutButton.addEventListener('click', function () {
-      message.textContent = '';
-      signOutButton.disabled = true;
-      signOutButton.textContent = 'Signing out...';
+    $('sign-out').addEventListener('click', function () {
+      say('');
+      this.disabled = true;
+      this.textContent = 'Signing out...';
 
       client.auth.signOut({ scope: 'local' })
         .catch(function () {})
@@ -187,4 +364,4 @@
     });
   </script>
 </body>
-</html>
+  </html>

@@ -862,6 +862,23 @@
     }
   }
 
+  // Shows "Processing..." on the Make payment button while Paystack is open.
+  // This only changes the button. It never marks an order as paid.
+  function setPaying(isPaying) {
+    if (!checkoutForm) {
+      return;
+    }
+
+    var button = checkoutForm.querySelector('.checkout-submit');
+    if (!button) {
+      return;
+    }
+
+    button.disabled = isPaying;
+    button.textContent = isPaying ? 'Processing...' : 'Make payment';
+    button.setAttribute('aria-busy', isPaying ? 'true' : 'false');
+  }
+
   function removeWhatsAppLink() {
     var existing = document.getElementById('wa-order-link');
     if (existing && existing.parentNode) {
@@ -897,6 +914,7 @@
 
     clearErrors();
     setStatus('');
+    setPaying(false);
     removeWhatsAppLink();
   }
 
@@ -934,6 +952,7 @@
     script.src = PAYSTACK_SCRIPT_URL;
     script.onload = done;
     script.onerror = function () {
+      setPaying(false);
       setStatus('Could not reach the payment service. Check your connection and try again.');
     };
     document.head.appendChild(script);
@@ -1002,6 +1021,8 @@
       checkoutTotal.textContent = formatNaira(0);
     }
 
+    setPaying(false);
+
     var firstName = values.name.split(' ')[0];
     setStatus('Thank you, ' + firstName + '. Payment received. Reference: ' + reference);
 
@@ -1013,6 +1034,7 @@
     var totals = cartTotals(items);
 
     if (totals.count === 0) {
+      setPaying(false);
       setStatus('Your order is empty.');
       return;
     }
@@ -1022,6 +1044,7 @@
 
     loadPaystack(function () {
       if (!window.PaystackPop) {
+        setPaying(false);
         setStatus('Payment is unavailable right now. Please try again.');
         return;
       }
@@ -1043,6 +1066,7 @@
           handlePaymentSuccess(response.reference, values, items, totals.total);
         },
         onClose: function () {
+          setPaying(false);
           setStatus('Payment window closed. Your order is not paid yet.');
         }
       });
@@ -1088,6 +1112,7 @@
     }
 
     writeLocal(CUSTOMER_KEY, JSON.stringify(values));
+    setPaying(true);
     setStatus('Opening secure payment...');
     startPayment(values);
   }

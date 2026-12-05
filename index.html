@@ -1,1 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function () {
+      var mode = 'system';
+      try { mode = localStorage.getItem('qlk-theme') || 'system'; } catch (e) {}
+      var dark = mode === 'dark' ||
+        (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.documentElement.classList.add('is-loading');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Queen Lateefa's Kitchen</title>
 
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="home">
+  <div class="loader" id="loader" role="status" aria-live="polite">
+    <div class="loader-inner">
+      <p class="loader-name">Queen Lateefa's Kitchen</p>
+      <span class="loader-line"></span>
+      <div class="loader-track"><span class="loader-bar"></span></div>
+      <p class="loader-text">Preparing your experience...</p>
+    </div>
+  </div>
+
+  <section class="home" id="home">
+    <div class="logo-wrap">
+      <img class="logo" src="images/logo-light.png" alt="Queen Lateefa's Kitchen logo">
+    </div>
+    <p class="badge">-We Put the Yum in Yummy-</p>
+    <h1>Hello, Welcome to Queen Lateefa's Kitchen</h1>
+    <p class="tagline">A refined taste of excellence!</p>
+
+    <div class="hero">
+      <img src="images/hero-food.jpg" alt="A plated fine-dining dish">
+    </div>
+
+    <a class="button" id="reserve" href="reservations.html">Reserve a Table</a>
+    <a class="button button-secondary" href="https://wa.me/2348035853531?text=Hello%2C%20I%27d%20like%20to%20ask%20about%20your%20restaurant." target="_blank" rel="noopener">Chat on WhatsApp</a>
+  </section>
+
+  <section class="home-section specials" id="specials">
+    <div class="section-head">
+      <span class="specials-tag">Today only</span>
+      <h2>Today's Specials</h2>
+      <p>Chef's selections, available while they last.</p>
+    </div>
+    <div class="dish-grid">
+      <article class="dish" data-name="Chef's Pepper Soup" data-price="2800">
+        <img src="images/dish-2.jpg" alt="Chef's pepper soup">
+        <h3>Chef's Pepper Soup</h3>
+        <p>A warming bowl with fresh peppers and herbs.</p>
+        <div class="dish-foot">
+          <span class="price">₦2,800</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Smoked Grilled Fish" data-price="7500">
+        <img src="images/dish-4.jpg" alt="Smoked grilled fish">
+        <h3>Smoked Grilled Fish</h3>
+        <p>Charred over open flame with a smoky finish.</p>
+        <div class="dish-foot">
+          <span class="price">₦7,500</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Mango Sorbet" data-price="1800">
+        <img src="images/dessert-1.jpg" alt="Mango sorbet">
+        <h3>Mango Sorbet</h3>
+        <p>Light, chilled and finished with fresh mint.</p>
+        <div class="dish-foot">
+          <span class="price">₦1,800</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="home-section explore" id="explore">
+    <div class="section-head">
+      <h2>Explore</h2>
+      <p>Discover our dishes, our atmosphere, and our story.</p>
+    </div>
+    <div class="quick-grid">
+      <a class="quick-card" href="menu.html">
+        <strong>Menu</strong>
+        <span>Signature dishes, desserts and drinks.</span>
+        <span class="arrow">View menu &rarr;</span>
+      </a>
+      <a class="quick-card" href="gallery.html">
+        <strong>Gallery</strong>
+        <span>Our food, our interior and our moments.</span>
+        <span class="arrow">View gallery &rarr;</span>
+      </a>
+      <a class="quick-card" href="about.html">
+        <strong>About</strong>
+        <span>Our story, contact details and location.</span>
+        <span class="arrow">Read more &rarr;</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="home-section inquire" id="inquire">
+    <div class="section-head">
+      <h2>Make an Inquiry</h2>
+      <p>Tap an option below. A message opens in WhatsApp, ready to send.</p>
+    </div>
+    <div class="inquiry-grid">
+      <a class="wa-btn" href="https://wa.me/2348035853531?text=Hello%2C%20I%20have%20an%20inquiry%20about%20Queen%20Lateefa%27s%20Kitchen." target="_blank" rel="noopener">
+        <span>General inquiry<small>Questions about us or our food</small></span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+      <a class="wa-btn" href="reservations.html">
+        <span>Table reservation<small>Book a table for your visit</small></span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+      <a class="wa-btn" href="https://wa.me/2348035853531?text=Hello%2C%20I%27d%20like%20to%20place%20an%20order." target="_blank" rel="noopener">
+        <span>Place an order<small>Order food for pickup or delivery</small></span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+      <a class="wa-btn" href="https://wa.me/2348035853531?text=Hello%2C%20I%27d%20like%20to%20enquire%20about%20catering%20for%20an%20event." target="_blank" rel="noopener">
+        <span>Catering and events<small>Parties, weddings and corporate dining</small></span>
+        <span aria-hidden="true">&rarr;</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="home-section history" id="history">
+    <div class="section-head">
+      <h2>Our History</h2>
+      <p>How a family kitchen became a place people return to.</p>
+    </div>
+    <ol class="timeline">
+      <li>
+        <span class="year">The Beginning</span>
+        <p>Queen Lateefa's Kitchen started as a home kitchen, cooking for family and friends. Replace this with your own founding story.</p>
+      </li>
+      <li>
+        <span class="year">Growing Together</span>
+        <p>Word spread, and the table grew. Recipes were refined with care while keeping their original warmth.</p>
+      </li>
+      <li>
+        <span class="year">Today</span>
+        <p>Today we serve refined, carefully prepared dishes, with the same hospitality that started it all.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="home-section facts" id="facts">
+    <div class="section-head">
+      <h2>Good to Know</h2>
+      <p>Everything you need before you visit.</p>
+    </div>
+    <dl class="facts-grid">
+      <div class="fact">
+        <dt>Opening hours</dt>
+        <dd>Monday to Saturday, 12:00 to 22:00<br>Sunday, 13:00 to 20:00</dd>
+      </div>
+      <div class="fact">
+        <dt>Location</dt>
+        <dd>Your street address, City, Nigeria</dd>
+      </div>
+      <div class="fact">
+        <dt>Phone and WhatsApp</dt>
+        <dd>+234 803 585 3531</dd>
+      </div>
+      <div class="fact">
+        <dt>Email</dt>
+        <dd>hello@queenlateefaskitchen.com</dd>
+      </div>
+      <div class="fact">
+        <dt>Dining</dt>
+        <dd>Dine-in, takeaway and delivery</dd>
+      </div>
+      <div class="fact">
+        <dt>Reservations</dt>
+        <dd>Recommended for weekends and groups of six or more</dd>
+      </div>
+    </dl>
+  </section>
+
+  <!-- Floating cart bar, bottom navigation, cart, checkout and More sheet are added by js/main.js -->
+  <script src="js/main.js" defer></script>
+</body>
+</html>

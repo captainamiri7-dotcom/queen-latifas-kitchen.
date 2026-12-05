@@ -2135,3 +2135,20 @@ body:has(.checkout-submit[aria-busy="true"])::after {
   }
 }
 .hidden { display: none !important; }
+.cancel-btn {
+  width: 100%;
+  margin-top: 0.8rem;
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.cancel-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

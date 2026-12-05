@@ -1873,3 +1873,21 @@ html.no-intro .button {
     animation: none !important;
   }
 }
+/* ===== Cart removal ===== */
+.cart-item.is-removing {
+  animation: cart-item-out 0.3s ease forwards;
+  pointer-events: none;
+}
+
+@keyframes cart-item-out {
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-item.is-removing {
+    animation: none !important;
+  }
+}

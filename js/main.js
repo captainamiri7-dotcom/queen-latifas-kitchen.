@@ -538,7 +538,28 @@
     renderCart();
   }
 
+  // Quantity changes. Removing an item plays its exit animation first, then saves.
   function changeQty(index, delta) {
+    var cart = loadCart();
+    if (!cart[index]) {
+      return;
+    }
+
+    var willRemove = cart[index].qty + delta <= 0;
+    var row = cartList ? cartList.children[index] : null;
+
+    if (willRemove && row && !row.classList.contains('is-removing')) {
+      row.classList.add('is-removing');
+      window.setTimeout(function () {
+        applyQtyChange(index, delta);
+      }, 300);
+      return;
+    }
+
+    applyQtyChange(index, delta);
+  }
+
+  function applyQtyChange(index, delta) {
     var cart = loadCart();
     if (!cart[index]) {
       return;

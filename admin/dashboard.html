@@ -15,7 +15,6 @@
       --text: #1F1B16;
       --muted: #6B6259;
       --accent: #B4472A;
-      --on-accent: #FFFFFF;
       --error: #9B2C1A;
     }
     @media (prefers-color-scheme: dark) {
@@ -26,7 +25,6 @@
         --text: #EDE7DF;
         --muted: #A79C8E;
         --accent: #E8853C;
-        --on-accent: #1A0F08;
         --error: #F2A07E;
       }
     }
@@ -39,12 +37,7 @@
       color: var(--text);
       font-family: 'DM Sans', system-ui, sans-serif;
     }
-    .loading {
-      display: grid;
-      place-items: center;
-      min-height: 80vh;
-      color: var(--muted);
-    }
+    .loading { display: grid; place-items: center; min-height: 80vh; color: var(--muted); }
     .hidden { display: none !important; }
     header {
       display: flex;
@@ -118,8 +111,22 @@
     var signOutButton = document.getElementById('sign-out');
     var message = document.getElementById('message');
 
+    // Removes any saved Supabase session from this phone's browser storage
+    function clearStoredSession() {
+      var stores = [window.localStorage, window.sessionStorage];
+      stores.forEach(function (store) {
+        try {
+          var keys = [];
+          for (var i = 0; i < store.length; i++) {
+            if (store.key(i).indexOf('sb-') === 0) keys.push(store.key(i));
+          }
+          keys.forEach(function (k) { store.removeItem(k); });
+        } catch (e) {}
+      });
+    }
+
     function goToLogin() {
-      window.location.replace('login.html');
+      window.location.replace('login.html?signedout=1');
     }
 
     // Show the dashboard only when a session exists
@@ -136,20 +143,17 @@
       document.getElementById('app').classList.remove('hidden');
     });
 
-    // Sign out: clear this phone's session first, then go to the sign-in page
+    // Sign out: tell Supabase, clear this phone's copy either way, then go to sign-in
     signOutButton.addEventListener('click', function () {
       message.textContent = '';
       signOutButton.disabled = true;
       signOutButton.textContent = 'Signing out...';
 
       client.auth.signOut({ scope: 'local' })
+        .catch(function () { /* still clear below */ })
         .then(function () {
+          clearStoredSession();
           goToLogin();
-        })
-        .catch(function () {
-          message.textContent = 'Could not sign out. Please close this tab and try again.';
-          signOutButton.disabled = false;
-          signOutButton.textContent = 'Sign out';
         });
     });
   </script>

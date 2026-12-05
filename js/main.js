@@ -15,6 +15,10 @@
   // Restaurant WhatsApp number: country code, no spaces, plus or dashes
   var WHATSAPP_NUMBER = '2348035853531';
 
+  // Supabase public values (Project URL and publishable key). Same as the admin pages.
+  var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
+
   // Pre-filled messages. The customer only fills in the blanks.
   var TEMPLATES = {
     general: "Hi Queen Lateefa's Kitchen! I have an inquiry.\n\nMessage:\nName:",
@@ -736,6 +740,33 @@
     }
   }
 
+  // Saves a reservation to the database. WhatsApp still opens afterwards.
+  // If saving fails, the customer can still send the booking on WhatsApp.
+  function saveReservation(values) {
+    return fetch(SUPABASE_URL + '/rest/v1/reservations', {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: 'Bearer ' + SUPABASE_KEY,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify({
+        reservation_date: values.date,
+        reservation_time: values.time,
+        guests: values.guests,
+        customer_name: values.name,
+        customer_phone: values.phone,
+        notes: values.notes || null,
+        status: 'awaiting'
+      })
+    }).then(function (res) {
+      return res.ok;
+    }).catch(function () {
+      return false;
+    });
+  }
+
   function handleReserveSubmit(event) {
     event.preventDefault();
 
@@ -803,8 +834,17 @@
       'Special requests: ' + (notes || 'None')
     ].join('\n');
 
-    // Opens WhatsApp with the reservation already typed
-    window.location.href = whatsappUrl(message);
+    // Save to the database first, then open WhatsApp with the booking typed
+    saveReservation({
+      date: date,
+      time: time,
+      guests: guests,
+      name: name,
+      phone: phone,
+      notes: notes
+    }).then(function () {
+      window.location.href = whatsappUrl(message);
+    });
   }
 
   function initReservations() {

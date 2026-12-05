@@ -6,276 +6,165 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin Dashboard | Queen Lateefa's Kitchen</title>
 
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&family=Pinyon+Script&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #FAF7F2;
-      --surface: #FFFFFF;
-      --surface-2: #FAF7F2;
-      --border: #E5DFD6;
-      --text: #1F1B16;
-      --muted: #6B6259;
-      --accent: #B4472A;
-      --on-accent: #FFFFFF;
-      --error: #9B2C1A;
-      --ok: #3E6B3A;
+      --bg: #FAF7F2; --surface: #FFFFFF; --surface-2: #FAF7F2; --border: #E5DFD6;
+      --text: #1F1B16; --muted: #6B6259; --accent: #B4472A; --on-accent: #FFFFFF;
+      --error: #9B2C1A; --ok: #3E6B3A; --brand: #2B211A; --brand-accent: #E8853C;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #14110E;
-        --surface: #1E1A16;
-        --surface-2: #26211C;
-        --border: #332C25;
-        --text: #EDE7DF;
-        --muted: #A79C8E;
-        --accent: #E8853C;
-        --on-accent: #1A0F08;
-        --error: #F2A07E;
-        --ok: #9BD596;
+        --bg: #14110E; --surface: #1E1A16; --surface-2: #26211C; --border: #332C25;
+        --text: #EDE7DF; --muted: #A79C8E; --accent: #E8853C; --on-accent: #1A0F08;
+        --error: #F2A07E; --ok: #9BD596;
       }
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'DM Sans', system-ui, sans-serif;
-      font-size: 15px;
-    }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; }
     .hidden { display: none !important; }
     .muted { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0; }
-    h1, h2, h3 {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-weight: 600;
-      margin: 0;
-      color: var(--text);
-    }
+    h1, h2, h3 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; margin: 0; color: var(--text); }
     h1 { font-size: 1.6rem; }
     h2 { font-size: 1.5rem; }
-    h3 { font-size: 1.15rem; margin-top: 1rem; }
+    h3 { font-size: 1.15rem; }
 
-    /* Top bar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.9rem 1.25rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
+    /* Brand header with logo and script name */
+    .brand-band {
+      background: var(--brand);
+      color: #FFFFFF;
+      padding: 1.1rem 1.25rem 1.2rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
     }
+    .brand-band::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--brand-accent), transparent);
+    }
+    .brand-logo { width: 74px; height: auto; display: block; margin: 0 auto 0.2rem; animation: fade-in 1.2s ease both; }
+    .brand-script {
+      font-family: 'Pinyon Script', 'Cormorant Garamond', cursive;
+      font-size: clamp(1.6rem, 6vw, 2.3rem);
+      line-height: 1.2;
+      color: var(--brand-accent);
+      animation: fade-in 2s ease 0.3s both;
+      margin: 0;
+    }
+    .brand-sub {
+      font-size: 0.7rem; letter-spacing: 0.22em; text-transform: uppercase;
+      color: rgba(255,255,255,0.7); margin: 0.1rem 0 0;
+    }
+    @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      padding: 0.75rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { font-size: 1.25rem; }
     .top-actions { display: flex; align-items: center; gap: 0.5rem; }
 
     button {
-      padding: 0.5rem 0.9rem;
-      border: 1px solid var(--accent);
-      border-radius: 10px;
-      background: transparent;
-      color: var(--accent);
-      font: inherit;
-      font-size: 0.85rem;
-      cursor: pointer;
+      padding: 0.5rem 0.9rem; border: 1px solid var(--accent); border-radius: 10px;
+      background: transparent; color: var(--accent); font: inherit; font-size: 0.85rem; cursor: pointer;
     }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary { background: var(--accent); color: var(--on-accent); }
     button.saved { border-color: var(--ok); color: var(--ok); }
     button.saved:disabled { opacity: 1; cursor: default; }
     button.danger { border-color: var(--error); color: var(--error); }
+    button.quiet { border-color: var(--border); color: var(--muted); }
 
-    /* Notification bell */
     .bell {
-      position: relative;
-      width: 42px;
-      height: 42px;
-      padding: 0;
-      display: grid;
-      place-items: center;
-      border-color: var(--border);
-      color: var(--text);
-      background: var(--surface-2);
+      position: relative; width: 42px; height: 42px; padding: 0; display: grid; place-items: center;
+      border-color: var(--border); color: var(--text); background: var(--surface-2);
     }
     .bell svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .bell-count {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      min-width: 20px;
-      height: 20px;
-      padding: 0 6px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: var(--on-accent);
-      font-size: 0.72rem;
-      font-weight: 700;
-      line-height: 20px;
-      text-align: center;
+      position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 6px;
+      border-radius: 999px; background: var(--accent); color: var(--on-accent);
+      font-size: 0.72rem; font-weight: 700; line-height: 20px; text-align: center;
     }
     .bell.ringing { animation: ring 0.8s ease; }
     @keyframes ring {
-      0%, 100% { transform: rotate(0); }
-      20% { transform: rotate(-14deg); }
-      40% { transform: rotate(12deg); }
-      60% { transform: rotate(-8deg); }
-      80% { transform: rotate(4deg); }
+      0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); }
+      40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); }
     }
 
-    /* Tabs */
     .wrap { max-width: 1100px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
-    .tabs {
-      display: flex;
-      gap: 0.25rem;
-      overflow-x: auto;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 1.25rem;
-      -webkit-overflow-scrolling: touch;
-    }
+    .tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem; }
     .tab-btn {
-      flex: 0 0 auto;
-      padding: 0.75rem 1rem;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      border-radius: 0;
-      background: none;
-      color: var(--muted);
-      font: inherit;
-      font-weight: 500;
+      flex: 0 0 auto; padding: 0.75rem 1rem; border: 0; border-bottom: 2px solid transparent;
+      border-radius: 0; background: none; color: var(--muted); font-weight: 500;
     }
     .tab-btn.is-active { color: var(--accent); border-bottom-color: var(--accent); }
-    .tab-btn .tab-count {
-      display: inline-block;
-      margin-left: 0.35rem;
-      padding: 0 0.45rem;
-      border-radius: 999px;
-      background: var(--surface-2);
-      color: var(--muted);
-      font-size: 0.75rem;
-    }
-
     .panel { display: none; }
     .panel.is-active { display: block; }
     .panel-head { margin-bottom: 1rem; }
-
-    .card {
-      padding: 1.25rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      box-shadow: 0 6px 24px rgba(31, 27, 22, 0.06);
-    }
+    .card { padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 6px 24px rgba(31, 27, 22, 0.06); }
     .card + .card { margin-top: 1rem; }
 
     input, textarea {
-      font: inherit;
-      font-size: 0.9rem;
-      width: 100%;
-      padding: 0.55rem 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface-2);
-      color: var(--text);
-      min-width: 0;
+      font: inherit; font-size: 0.9rem; width: 100%; padding: 0.55rem 0.75rem;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); min-width: 0;
     }
     input:focus, textarea:focus { outline: none; border-color: var(--accent); }
     input[type="file"] { display: none; }
-
     .search { max-width: 360px; margin-bottom: 1rem; }
 
-    /* List items */
-    .item-row {
-      display: grid;
-      gap: 0.6rem;
-      padding: 1rem 1.1rem;
-      margin-top: 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--surface-2);
+    .sub-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+    .sub-tab {
+      padding: 0.45rem 0.95rem; border: 1px solid var(--border); border-radius: 999px;
+      background: var(--surface); color: var(--muted); font-size: 0.85rem; font-weight: 500;
     }
+    .sub-tab.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    .sub-tab .n { margin-left: 0.3rem; opacity: 0.85; }
+    .bulk-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem;
+      padding: 0.8rem 1rem; margin-bottom: 0.9rem; border: 1px dashed var(--accent);
+      border-radius: 12px; background: var(--surface-2);
+    }
+    .bulk-bar p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+    .empty { padding: 1.5rem 0; text-align: center; color: var(--muted); }
+
+    .item-row {
+      display: grid; gap: 0.6rem; padding: 1rem 1.1rem; margin-top: 0.75rem;
+      border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2);
+    }
+    .item-row.is-archived { opacity: 0.78; }
     .who { font-weight: 600; word-break: break-word; }
     .tag {
-      display: inline-block;
-      padding: 0.1rem 0.6rem;
-      margin-right: 0.3rem;
-      border: 1px solid var(--accent);
-      border-radius: 999px;
-      font-size: 0.72rem;
-      color: var(--accent);
-      letter-spacing: 0.03em;
+      display: inline-block; padding: 0.1rem 0.6rem; margin-right: 0.3rem; border: 1px solid var(--accent);
+      border-radius: 999px; font-size: 0.72rem; color: var(--accent); letter-spacing: 0.03em;
     }
     .tag.off { border-color: var(--border); color: var(--muted); }
     .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .lines { font-size: 0.9rem; color: var(--muted); margin: 0; padding-left: 1.1rem; }
-    .status-label {
-      font-size: 0.7rem;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-top: 0.25rem;
-    }
+    .status-label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-top: 0.25rem; }
     .segments { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     .seg {
-      padding: 0.38rem 0.8rem;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: var(--surface);
-      color: var(--muted);
-      font-size: 0.82rem;
-      font-weight: 500;
+      padding: 0.38rem 0.8rem; border: 1px solid var(--border); border-radius: 999px;
+      background: var(--surface); color: var(--muted); font-size: 0.82rem; font-weight: 500;
     }
     .seg:hover { border-color: var(--accent); color: var(--text); }
     .seg.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
     .seg-small { padding: 0.28rem 0.62rem; font-size: 0.76rem; }
 
-    /* Menu */
     .group { margin-top: 1.5rem; }
-    .group-head {
-      display: grid;
-      gap: 0.5rem;
-      grid-template-columns: 1fr;
-      align-items: center;
-      padding-bottom: 0.5rem;
-      border-bottom: 1px solid var(--border);
-    }
-    .group-head input {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.15rem;
-      font-weight: 600;
-    }
+    .group-head { display: grid; gap: 0.5rem; grid-template-columns: 1fr; align-items: center; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+    .group-head input { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.15rem; font-weight: 600; }
     .dish-top { display: grid; grid-template-columns: 72px 1fr; gap: 0.75rem; align-items: start; }
-    .thumb {
-      width: 72px;
-      height: 72px;
-      object-fit: cover;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--border);
-    }
+    .thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); background: var(--border); }
     .dish-fields { display: grid; gap: 0.4rem; grid-template-columns: 1fr; min-width: 0; }
     .photo-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
     .file-btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.5rem 0.85rem;
-      border: 1px dashed var(--accent);
-      border-radius: 10px;
-      color: var(--accent);
-      font-size: 0.82rem;
-      cursor: pointer;
+      display: inline-flex; align-items: center; padding: 0.5rem 0.85rem; border: 1px dashed var(--accent);
+      border-radius: 10px; color: var(--accent); font-size: 0.82rem; cursor: pointer;
     }
     .file-btn:hover { background: var(--surface); }
-    .dish-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; }
-
-    .add-box {
-      padding: 1.1rem;
-      border: 1px dashed var(--accent);
-      border-radius: 14px;
-      display: grid;
-      gap: 0.65rem;
-      background: var(--surface-2);
-    }
+    .dish-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; margin-top: 0.5rem; }
+    .add-box { padding: 1.1rem; border: 1px dashed var(--accent); border-radius: 14px; display: grid; gap: 0.65rem; background: var(--surface-2); }
     .preview-img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); }
 
     .message { min-height: 1.2rem; margin: 0.9rem auto 0; max-width: 1100px; padding: 0 1.25rem; font-size: 0.9rem; color: var(--error); }
@@ -291,9 +180,15 @@
   </style>
 </head>
 <body>
-  <div class="loading" id="loading" style="display:grid;place-items:center;min-height:80vh;color:var(--muted);">Checking your access...</div>
+  <div id="loading" style="display:grid;place-items:center;min-height:80vh;color:var(--muted);">Checking your access...</div>
 
   <div id="app" class="hidden">
+    <header class="brand-band">
+      <img class="brand-logo" src="../images/logo-light.png" alt="Queen Lateefa's Kitchen logo" onerror="this.style.display='none'">
+      <p class="brand-script">Queen Lateefa's Kitchen</p>
+      <p class="brand-sub">Management</p>
+    </header>
+
     <header class="topbar">
       <div>
         <h1>Admin Dashboard</h1>
@@ -310,34 +205,35 @@
     <p class="message" id="message" role="alert"></p>
 
     <div class="wrap">
-      <nav class="tabs" role="tablist">
+      <nav class="tabs">
         <button type="button" class="tab-btn is-active" data-tab="orders">Orders</button>
         <button type="button" class="tab-btn" data-tab="reservations">Reservations</button>
         <button type="button" class="tab-btn" data-tab="dishes">Dishes</button>
         <button type="button" class="tab-btn hidden" data-tab="staff" id="tab-staff">Staff</button>
       </nav>
 
-      <!-- ORDERS -->
       <section class="panel is-active" id="panel-orders">
         <div class="panel-head">
           <h2>Orders</h2>
-          <p class="muted">Newest first. Choose a status and press Save. Payment status is set automatically when a payment is verified.</p>
+          <p class="muted">New orders need action. Earlier orders are finished or in progress. Archived orders are kept for your records.</p>
         </div>
         <input type="search" class="search" id="order-search" placeholder="Search by name or phone">
+        <div class="sub-tabs" id="orders-subtabs"></div>
+        <div id="orders-bulk"></div>
         <div id="orders-list"></div>
       </section>
 
-      <!-- RESERVATIONS -->
       <section class="panel" id="panel-reservations">
         <div class="panel-head">
           <h2>Reservations</h2>
-          <p class="muted">Confirm or decline each booking, then contact the customer on WhatsApp.</p>
+          <p class="muted">New bookings and cancellation requests need action. Earlier bookings are settled. Archived bookings are kept for your records.</p>
         </div>
         <input type="search" class="search" id="res-search" placeholder="Search by name or phone">
+        <div class="sub-tabs" id="res-subtabs"></div>
+        <div id="res-bulk"></div>
         <div id="reservations-list"></div>
       </section>
 
-      <!-- DISHES -->
       <section class="panel" id="panel-dishes">
         <div class="panel-head">
           <h2>Dishes</h2>
@@ -346,7 +242,7 @@
 
         <div class="card">
           <h3>Add a dish</h3>
-          <div class="add-box" style="margin-top:0.75rem;">
+          <div class="add-box" id="add-box" style="margin-top:0.75rem;">
             <input type="text" id="new-name" maxlength="60" placeholder="Dish name">
             <input type="text" id="new-category" maxlength="40" list="heading-options" placeholder="Heading, e.g. Soups">
             <input type="number" id="new-price" min="0" max="1000000" step="50" inputmode="numeric" placeholder="Price (₦)">
@@ -360,18 +256,9 @@
               <button type="button" id="clear-add-photo" class="hidden">Remove photo</button>
             </div>
 
-            <div class="wide">
-              <div class="status-label">Type</div>
-              <div id="add-type"></div>
-            </div>
-            <div class="wide" id="add-meal-wrap">
-              <div class="status-label">Meal time</div>
-              <div id="add-meal"></div>
-            </div>
-            <div class="wide">
-              <div class="status-label">Diet</div>
-              <div id="add-diet"></div>
-            </div>
+            <div class="wide"><div class="status-label">Type</div><div id="add-type"></div></div>
+            <div class="wide" id="add-meal-wrap"><div class="status-label">Meal time</div><div id="add-meal"></div></div>
+            <div class="wide"><div class="status-label">Diet</div><div id="add-diet"></div></div>
             <div class="wide"><button class="primary" type="button" id="add-dish-btn">Add dish</button></div>
             <datalist id="heading-options"></datalist>
           </div>
@@ -383,7 +270,6 @@
         </div>
       </section>
 
-      <!-- STAFF (super admins only) -->
       <section class="panel" id="panel-staff">
         <div class="panel-head">
           <h2>Staff</h2>
@@ -410,7 +296,7 @@
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var me = { id: null, role: null };
     var message = document.getElementById('message');
-    var SEEN_KEY = 'qlk-admin-seen';   // not "sb-", so sign-out does not clear it
+    var SEEN_KEY = 'qlk-admin-seen';
 
     var TYPES = [['food', 'Food'], ['dessert', 'Dessert'], ['drink', 'Drink']];
     var MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['all_day', 'All day']];
@@ -423,6 +309,11 @@
       ['awaiting', 'Awaiting'], ['cancel_requested', 'Cancel requested'],
       ['confirmed', 'Confirmed'], ['declined', 'Declined'], ['cancelled', 'Cancelled']
     ];
+    var ORDER_NEW = ['pending'];
+    var ORDER_ACTIVE = ['confirmed', 'preparing', 'ready', 'dispatched'];
+    var ORDER_DONE = ['completed', 'cancelled'];
+    var RES_NEW = ['awaiting', 'cancel_requested'];
+    var RES_DONE = ['confirmed', 'declined', 'cancelled'];
     var ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
     var dishes = {};
@@ -431,6 +322,8 @@
     var addPhoto = null;
     var ordersCache = [];
     var reservationsCache = [];
+    var ordersView = 'new';
+    var resView = 'new';
     var lastAlertCount = 0;
 
     function $(id) { return document.getElementById(id); }
@@ -446,9 +339,7 @@
       return '\u20A6' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
 
-    function capitalise(s) {
-      return s.charAt(0).toUpperCase() + s.slice(1);
-    }
+    function capitalise(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
     function say(text, ok) {
       message.textContent = text;
@@ -461,8 +352,7 @@
           var on = multi ? selected.indexOf(o[0]) !== -1 : selected === o[0];
           return '<button type="button" class="seg' + (small ? ' seg-small' : '') + (on ? ' is-on' : '') +
             '" data-group="' + group + '" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
-        }).join('') +
-        '</div>';
+        }).join('') + '</div>';
     }
 
     function toggleIn(arr, v) {
@@ -483,19 +373,12 @@
       }
     }
 
-    function fieldsOf(d) {
-      return [d.name, d.category, d.price, d.desc, d.image, d.avail, d.type, d.meal, d.diet];
-    }
-
-    function changed(d) {
-      return JSON.stringify(fieldsOf(d)) !== d.orig || !!pendingPhotos[d.id];
-    }
+    function fieldsOf(d) { return [d.name, d.category, d.price, d.desc, d.image, d.avail, d.type, d.meal, d.diet]; }
+    function changed(d) { return JSON.stringify(fieldsOf(d)) !== d.orig || !!pendingPhotos[d.id]; }
 
     function validImage(file) {
       if (!file) return '';
-      if (file.type && ALLOWED_IMAGES.indexOf(file.type) === -1) {
-        return 'Please choose a photo (JPG, PNG or WebP).';
-      }
+      if (file.type && ALLOWED_IMAGES.indexOf(file.type) === -1) return 'Please choose a photo (JPG, PNG or WebP).';
       return '';
     }
 
@@ -568,8 +451,8 @@
       if (!me.id) return;
 
       Promise.all([
-        client.from('orders').select('id, created_at').order('created_at', { ascending: false }).limit(200),
-        client.from('reservations').select('id, created_at, status').order('created_at', { ascending: false }).limit(200)
+        client.from('orders').select('id, created_at, status, archived_at').is('archived_at', null).order('created_at', { ascending: false }).limit(200),
+        client.from('reservations').select('id, created_at, status, archived_at').is('archived_at', null).order('created_at', { ascending: false }).limit(200)
       ]).then(function (results) {
         var ordersRes = results[0];
         var resRes = results[1];
@@ -577,7 +460,6 @@
 
         var seen = getSeen();
         if (!seen) {
-          // First visit on this phone: start counting from now, so old items are not "new"
           seen = { orders: new Date().toISOString(), reservations: new Date().toISOString() };
           setSeen(seen);
         }
@@ -586,12 +468,11 @@
         var seenRes = new Date(seen.reservations).getTime();
 
         var newOrders = (ordersRes.data || []).filter(function (o) {
-          return new Date(o.created_at).getTime() > seenOrders;
+          return new Date(o.created_at).getTime() > seenOrders && ORDER_NEW.indexOf(o.status) !== -1;
         }).length;
 
         var newRes = (resRes.data || []).filter(function (r) {
-          return new Date(r.created_at).getTime() > seenRes &&
-            (r.status === 'awaiting' || r.status === 'cancel_requested');
+          return new Date(r.created_at).getTime() > seenRes && RES_NEW.indexOf(r.status) !== -1;
         }).length;
 
         var total = newOrders + newRes;
@@ -627,31 +508,22 @@
       return new Promise(function (resolve) {
         var url = URL.createObjectURL(file);
         var img = new Image();
-
         img.onload = function () {
-          var w = img.naturalWidth;
-          var h = img.naturalHeight;
+          var w = img.naturalWidth, h = img.naturalHeight;
           var scale = Math.min(1, 1280 / Math.max(w, h));
           var canvas = document.createElement('canvas');
           canvas.width = Math.max(1, Math.round(w * scale));
           canvas.height = Math.max(1, Math.round(h * scale));
-
           var ctx = canvas.getContext('2d');
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
           canvas.toBlob(function (blob) {
             URL.revokeObjectURL(url);
             resolve(blob || file);
           }, 'image/jpeg', 0.85);
         };
-
-        img.onerror = function () {
-          URL.revokeObjectURL(url);
-          resolve(file);
-        };
-
+        img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
         img.src = url;
       });
     }
@@ -661,7 +533,6 @@
         return client.auth.getSession().then(function (result) {
           var token = result.data.session ? result.data.session.access_token : SUPABASE_KEY;
           var path = prefix + '-' + Date.now() + '.jpg';
-
           return new Promise(function (resolve, reject) {
             var xhr = new XMLHttpRequest();
             xhr.open('POST', SUPABASE_URL + '/storage/v1/object/menu-images/' + path);
@@ -669,13 +540,9 @@
             xhr.setRequestHeader('Authorization', 'Bearer ' + token);
             xhr.setRequestHeader('Content-Type', blob.type || 'image/jpeg');
             xhr.setRequestHeader('x-upsert', 'false');
-
             xhr.upload.onprogress = function (e) {
-              if (e.lengthComputable && onProgress) {
-                onProgress(Math.round((e.loaded / e.total) * 100));
-              }
+              if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
             };
-
             xhr.onload = function () {
               if (xhr.status >= 200 && xhr.status < 300) {
                 resolve(SUPABASE_URL + '/storage/v1/object/public/menu-images/' + path);
@@ -683,11 +550,9 @@
                 reject(new Error('The photo could not be saved (code ' + xhr.status + ').'));
               }
             };
-
             xhr.onerror = function () {
               reject(new Error('No connection while uploading the photo. Check the signal and try again.'));
             };
-
             xhr.send(blob);
           });
         });
@@ -701,20 +566,12 @@
         .select('id, name, category, price_naira, description, image_file, available, dish_type, meal_times, diet, sort_order')
         .order('sort_order', { ascending: true })
         .then(function (res) {
-          if (res.error) {
-            say('Could not load the menu: ' + res.error.message);
-            return;
-          }
+          if (res.error) { say('Could not load the menu: ' + res.error.message); return; }
           dishes = {};
           (res.data || []).forEach(function (r) {
             var d = {
-              id: r.id,
-              name: r.name,
-              category: r.category,
-              price: r.price_naira,
-              desc: r.description || '',
-              image: r.image_file || '',
-              avail: !!r.available,
+              id: r.id, name: r.name, category: r.category, price: r.price_naira,
+              desc: r.description || '', image: r.image_file || '', avail: !!r.available,
               type: r.dish_type || 'food',
               meal: Array.isArray(r.meal_times) ? r.meal_times : [],
               diet: Array.isArray(r.diet) && r.diet.length ? r.diet : ['normal']
@@ -733,10 +590,7 @@
 
       ids.forEach(function (id) {
         var d = dishes[id];
-        if (!byCat[d.category]) {
-          byCat[d.category] = [];
-          groups.push(d.category);
-        }
+        if (!byCat[d.category]) { byCat[d.category] = []; groups.push(d.category); }
         byCat[d.category].push(d);
       });
 
@@ -772,13 +626,11 @@
               '<span class="muted f-photo-note">' + (pendingPhotos[d.id] ? 'New photo ready. Tap Save.' : '') + '</span>' +
             '</div>' +
             '<div class="status-label">Type</div>' + pillRow('type', TYPES, d.type, false, true) +
-            (d.type === 'food'
-              ? '<div class="status-label">Meal time</div>' + pillRow('meal', MEALS, d.meal, true, true)
-              : '') +
+            (d.type === 'food' ? '<div class="status-label">Meal time</div>' + pillRow('meal', MEALS, d.meal, true, true) : '') +
             '<div class="status-label">Diet</div>' + pillRow('diet', DIETS, d.diet, true, true) +
             '<div class="status-label">Availability</div>' +
             pillRow('avail', [['true', 'Available'], ['false', 'Unavailable']], String(d.avail), false, true) +
-            '<div class="dish-foot" style="margin-top:0.5rem;">' +
+            '<div class="dish-foot">' +
               '<button type="button" class="' + (dirty ? 'primary' : 'saved') + '" data-save="dish" data-id="' + escapeHtml(d.id) + '"' +
                 (dirty ? '' : ' disabled') + '>' + (dirty ? 'Save' : 'Saved ✓') + '</button>' +
               '<button type="button" class="danger" data-remove-dish="' + escapeHtml(d.id) + '">Remove</button>' +
@@ -807,18 +659,15 @@
       $('add-diet').innerHTML = pillRow('a-diet', DIETS, addState.diet, true);
     }
 
-    // Typing updates the state and the Save button, without re-rendering the list
     $('menu-list').addEventListener('input', function (event) {
       var row = event.target.closest('.dish-row');
       if (!row || !event.target.matches('input[type="text"], input[type="number"]')) return;
       var d = dishes[row.getAttribute('data-menu-id')];
       if (!d) return;
-
       d.name = row.querySelector('.f-name').value.trim();
       d.category = row.querySelector('.f-cat').value.trim();
       d.price = parseInt(row.querySelector('.f-price').value, 10);
       d.desc = row.querySelector('.f-desc').value.trim();
-
       var btn = row.querySelector('button[data-save="dish"]');
       var dirty = changed(d);
       btn.disabled = !dirty;
@@ -833,19 +682,12 @@
       var d = dishes[row.getAttribute('data-menu-id')];
       var file = event.target.files[0];
       if (!file || !d) return;
-
       var problem = validImage(file);
-      if (problem) {
-        event.target.value = '';
-        say(problem);
-        return;
-      }
-
+      if (problem) { event.target.value = ''; say(problem); return; }
       pendingPhotos[d.id] = file;
       row.querySelector('.f-thumb').src = URL.createObjectURL(file);
       row.querySelector('.f-thumb').style.visibility = 'visible';
       row.querySelector('.f-photo-note').textContent = 'New photo ready. Tap Save.';
-
       var btn = row.querySelector('button[data-save="dish"]');
       btn.disabled = false;
       btn.classList.add('primary');
@@ -869,7 +711,6 @@
         if (saveBtn.disabled) return;
         var saveRow = saveBtn.closest('.dish-row');
         var sd = dishes[saveRow.getAttribute('data-menu-id')];
-
         if (sd.name.length < 2) { say('Please enter the dish name.'); return; }
         if (sd.category.length < 2) { say('Please enter the heading for this dish.'); return; }
         if (isNaN(sd.price) || sd.price < 0 || sd.price > 1000000) { say('Please enter a valid price.'); return; }
@@ -882,27 +723,17 @@
         saveBtn.textContent = 'Saving...';
 
         var photoStep = newPhoto
-          ? uploadPhoto(newPhoto, 'dish-' + sd.id, function (pct) {
-              say('Uploading photo: ' + pct + '%', true);
-            })
+          ? uploadPhoto(newPhoto, 'dish-' + sd.id, function (pct) { say('Uploading photo: ' + pct + '%', true); })
           : Promise.resolve(sd.image);
 
         photoStep
           .then(function (url) {
-            return client.from('menu_items')
-              .update({
-                name: sd.name,
-                category: sd.category,
-                price_naira: sd.price,
-                description: sd.desc || null,
-                image_file: url || null,
-                available: sd.avail,
-                dish_type: sd.type,
-                meal_times: mealTimes,
-                diet: diet,
-                updated_at: new Date().toISOString()
-              })
-              .eq('id', sd.id);
+            return client.from('menu_items').update({
+              name: sd.name, category: sd.category, price_naira: sd.price,
+              description: sd.desc || null, image_file: url || null, available: sd.avail,
+              dish_type: sd.type, meal_times: mealTimes, diet: diet,
+              updated_at: new Date().toISOString()
+            }).eq('id', sd.id);
           })
           .then(function (res) {
             if (res.error) throw res.error;
@@ -923,10 +754,7 @@
         if (!window.confirm('Remove this dish from the menu? It will disappear from the public menu.')) return;
         client.from('menu_items').delete().eq('id', removeDish.getAttribute('data-remove-dish'))
           .then(function (res) {
-            if (res.error) {
-              say('Could not remove the dish: ' + res.error.message);
-              return;
-            }
+            if (res.error) { say('Could not remove the dish: ' + res.error.message); return; }
             say('Dish removed.', true);
             loadMenu();
           });
@@ -938,18 +766,11 @@
         var group = renameBtn.closest('.group');
         var oldCat = group.getAttribute('data-cat');
         var newCat = group.querySelector('.g-name').value.trim();
-
         if (newCat.length < 2) { say('Please enter a heading name.'); return; }
         if (newCat === oldCat) { say('The heading name is unchanged.'); return; }
-
-        client.from('menu_items')
-          .update({ category: newCat, updated_at: new Date().toISOString() })
-          .eq('category', oldCat)
+        client.from('menu_items').update({ category: newCat, updated_at: new Date().toISOString() }).eq('category', oldCat)
           .then(function (res) {
-            if (res.error) {
-              say('Could not rename the heading: ' + res.error.message);
-              return;
-            }
+            if (res.error) { say('Could not rename the heading: ' + res.error.message); return; }
             say('Heading renamed.', true);
             loadMenu();
           });
@@ -962,20 +783,16 @@
         var catName = g.getAttribute('data-cat');
         var count = g.querySelectorAll('.dish-row').length;
         if (!window.confirm('Remove the heading "' + catName + '" and its ' + count + ' dish(es)? This cannot be undone.')) return;
-
         client.from('menu_items').delete().eq('category', catName)
           .then(function (res) {
-            if (res.error) {
-              say('Could not remove the heading: ' + res.error.message);
-              return;
-            }
+            if (res.error) { say('Could not remove the heading: ' + res.error.message); return; }
             say('Heading removed.', true);
             loadMenu();
           });
       }
     });
 
-    /* ---------- Add dish form ---------- */
+    /* ---------- Add dish ---------- */
 
     function showAddPreview(file) {
       var img = $('add-preview');
@@ -994,11 +811,7 @@
       var file = this.files[0];
       if (!file) return;
       var problem = validImage(file);
-      if (problem) {
-        this.value = '';
-        say(problem);
-        return;
-      }
+      if (problem) { this.value = ''; say(problem); return; }
       addPhoto = file;
       showAddPreview(file);
       this.value = '';
@@ -1009,7 +822,7 @@
       showAddPreview(null);
     });
 
-    $('add-box') && $('add-dish-btn').parentNode.parentNode.addEventListener('click', function (event) {
+    $('add-box').addEventListener('click', function (event) {
       var pill = event.target.closest('.seg[data-group]');
       if (!pill) return;
       var group = pill.getAttribute('data-group').replace('a-', '');
@@ -1034,24 +847,15 @@
       btn.textContent = 'Adding...';
 
       var photoStep = addPhoto
-        ? uploadPhoto(addPhoto, 'new', function (pct) {
-            say('Uploading photo: ' + pct + '%', true);
-          })
+        ? uploadPhoto(addPhoto, 'new', function (pct) { say('Uploading photo: ' + pct + '%', true); })
         : Promise.resolve('');
 
       photoStep
         .then(function (url) {
           return client.from('menu_items').insert({
-            name: name,
-            category: category,
-            price_naira: price,
-            description: desc || null,
-            image_file: url || null,
-            available: true,
-            dish_type: addState.type,
-            meal_times: mealTimes,
-            diet: diet,
-            sort_order: Object.keys(dishes).length + 1
+            name: name, category: category, price_naira: price, description: desc || null,
+            image_file: url || null, available: true, dish_type: addState.type,
+            meal_times: mealTimes, diet: diet, sort_order: Object.keys(dishes).length + 1
           });
         })
         .then(function (res) {
@@ -1075,29 +879,25 @@
         });
     });
 
-    /* ---------- Orders ---------- */
+    /* ---------- Shared helpers for orders and reservations ---------- */
 
     function segmentsHtml(options, current) {
       return '<div class="segments" role="group" aria-label="Status">' +
         options.map(function (o) {
           var on = o[0] === current;
-          return '<button type="button" class="seg' + (on ? ' is-on' : '') + '" data-status="' + o[0] + '" aria-pressed="' + on + '">' +
-            o[1] + '</button>';
-        }).join('') +
-        '</div>';
+          return '<button type="button" class="seg' + (on ? ' is-on' : '') + '" data-status="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
+        }).join('') + '</div>';
     }
 
     function syncRow(row) {
       var selected = row.getAttribute('data-selected');
       var stored = row.getAttribute('data-current');
       var unchanged = selected === stored;
-
       row.querySelectorAll('.seg').forEach(function (seg) {
         var on = seg.getAttribute('data-status') === selected;
         seg.classList.toggle('is-on', on);
         seg.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-
       var btn = row.querySelector('button[data-save]');
       btn.disabled = unchanged;
       btn.classList.toggle('saved', unchanged);
@@ -1105,41 +905,91 @@
       btn.textContent = unchanged ? 'Saved ✓' : 'Save';
     }
 
+    function subTabsHtml(target, views, active) {
+      return views.map(function (v) {
+        return '<button type="button" class="sub-tab' + (v.key === active ? ' is-on' : '') + '" data-view="' + v.key + '" data-target="' + target + '">' +
+          v.label + '<span class="n">' + v.count + '</span></button>';
+      }).join('');
+    }
+
+    // Archives every item in the current view, or restores archived items
+    function bulkBarHtml(kind, view, count) {
+      if (view === 'archived') {
+        return '<div class="bulk-bar"><p>' + count + ' archived item(s). Restore any to move it back to the working list.</p>' +
+          '<button type="button" class="quiet" data-bulk="restore" data-kind="' + kind + '"' + (count ? '' : ' disabled') + '>Restore all</button></div>';
+      }
+      return '<div class="bulk-bar"><p>Clear finished items out of this list. They move to Archived and are kept for your records.</p>' +
+        '<button type="button" class="quiet" data-bulk="archive" data-kind="' + kind + '"' + (count ? '' : ' disabled') + '>Archive all shown</button></div>';
+    }
+
+    function setArchived(kind, ids, archive) {
+      var table = kind === 'orders' ? 'orders' : 'reservations';
+      var value = archive ? new Date().toISOString() : null;
+      return client.from(table).update({ archived_at: value }).in('id', ids);
+    }
+
+    /* ---------- Orders ---------- */
+
     function loadOrders() {
       client.from('orders')
-        .select('id, customer_name, customer_phone, customer_email, delivery_address, items, total_kobo, status, payment_status, created_at')
+        .select('id, customer_name, customer_phone, customer_email, delivery_address, items, total_kobo, status, payment_status, created_at, archived_at')
         .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(300)
         .then(function (res) {
-          if (res.error) {
-            say('Could not load orders: ' + res.error.message);
-            return;
-          }
+          if (res.error) { say('Could not load orders: ' + res.error.message); return; }
           ordersCache = res.data || [];
           renderOrders();
         });
     }
 
+    function orderInView(o, view) {
+      if (view === 'archived') return !!o.archived_at;
+      if (o.archived_at) return false;
+      if (view === 'new') return ORDER_NEW.indexOf(o.status) !== -1;
+      if (view === 'active') return ORDER_ACTIVE.indexOf(o.status) !== -1;
+      if (view === 'done') return ORDER_DONE.indexOf(o.status) !== -1;
+      return true;
+    }
+
     function renderOrders() {
       var q = $('order-search').value.trim().toLowerCase();
+      var counts = {
+        new: ordersCache.filter(function (o) { return orderInView(o, 'new'); }).length,
+        active: ordersCache.filter(function (o) { return orderInView(o, 'active'); }).length,
+        done: ordersCache.filter(function (o) { return orderInView(o, 'done'); }).length,
+        archived: ordersCache.filter(function (o) { return orderInView(o, 'archived'); }).length
+      };
+
+      $('orders-subtabs').innerHTML = subTabsHtml('orders', [
+        { key: 'new', label: 'New', count: counts.new },
+        { key: 'active', label: 'In progress', count: counts.active },
+        { key: 'done', label: 'Finished', count: counts.done },
+        { key: 'archived', label: 'Archived', count: counts.archived }
+      ], ordersView);
+
       var rows = ordersCache.filter(function (o) {
+        if (!orderInView(o, ordersView)) return false;
         if (!q) return true;
         return (o.customer_name + ' ' + o.customer_phone).toLowerCase().indexOf(q) !== -1;
       });
 
+      $('orders-bulk').innerHTML = bulkBarHtml('orders', ordersView, rows.length);
+
       if (!rows.length) {
-        $('orders-list').innerHTML = '<p class="muted">' + (q ? 'No orders match your search.' : 'No orders yet.') + '</p>';
+        $('orders-list').innerHTML = '<p class="empty">' + (q ? 'No orders match your search.' : 'Nothing here right now.') + '</p>';
         return;
       }
 
-      var html = '';
-      rows.forEach(function (o) {
+      $('orders-list').innerHTML = rows.map(function (o) {
         var lines = (Array.isArray(o.items) ? o.items : []).map(function (it) {
           return '<li>' + escapeHtml(it.qty) + ' x ' + escapeHtml(it.name) + '</li>';
         }).join('');
         var paid = o.payment_status === 'paid';
+        var archivedBtn = o.archived_at
+          ? '<button type="button" class="quiet" data-restore="orders" data-id="' + escapeHtml(o.id) + '">Restore</button>'
+          : '<button type="button" class="quiet" data-archive="orders" data-id="' + escapeHtml(o.id) + '">Archive</button>';
 
-        html += '<div class="item-row" data-order-id="' + escapeHtml(o.id) + '" data-current="' + escapeHtml(o.status) + '" data-selected="' + escapeHtml(o.status) + '">' +
+        return '<div class="item-row' + (o.archived_at ? ' is-archived' : '') + '" data-order-id="' + escapeHtml(o.id) + '" data-current="' + escapeHtml(o.status) + '" data-selected="' + escapeHtml(o.status) + '">' +
           '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira((o.total_kobo || 0) / 100) + '</div>' +
           '<div class="muted">' + escapeHtml(new Date(o.created_at).toLocaleString()) + '</div>' +
           '<div><span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span></div>' +
@@ -1151,13 +1001,19 @@
           segmentsHtml(ORDER_STATUSES, o.status) +
           '<div class="row-actions">' +
             '<button type="button" class="saved" data-save="order" data-id="' + escapeHtml(o.id) + '" disabled>Saved ✓</button>' +
+            archivedBtn +
           '</div></div>';
-      });
-
-      $('orders-list').innerHTML = html;
+      }).join('');
     }
 
     $('order-search').addEventListener('input', renderOrders);
+
+    $('orders-subtabs').addEventListener('click', function (event) {
+      var b = event.target.closest('.sub-tab');
+      if (!b) return;
+      ordersView = b.getAttribute('data-view');
+      renderOrders();
+    });
 
     $('orders-list').addEventListener('click', function (event) {
       var seg = event.target.closest('.seg');
@@ -1168,20 +1024,27 @@
         return;
       }
 
+      var archiveBtn = event.target.closest('button[data-archive], button[data-restore]');
+      if (archiveBtn) {
+        var archive = archiveBtn.hasAttribute('data-archive');
+        setArchived('orders', [archiveBtn.getAttribute(archive ? 'data-archive' : 'data-restore') === '' ? archiveBtn.getAttribute('data-id') : archiveBtn.getAttribute('data-id')], archive)
+          .then(function (res) {
+            if (res.error) { say('Could not update the order: ' + res.error.message); return; }
+            say(archive ? 'Order archived.' : 'Order restored.', true);
+            loadOrders();
+          });
+        return;
+      }
+
       var btn = event.target.closest('button[data-save="order"]');
       if (!btn || btn.disabled) return;
-
       var orderRow = btn.closest('[data-order-id]');
       var id = btn.getAttribute('data-id');
       var status = orderRow.getAttribute('data-selected');
-
       btn.disabled = true;
       btn.textContent = 'Saving...';
-
       // Only status and updated_at can be changed. The database blocks anything else.
-      client.from('orders')
-        .update({ status: status, updated_at: new Date().toISOString() })
-        .eq('id', id)
+      client.from('orders').update({ status: status, updated_at: new Date().toISOString() }).eq('id', id)
         .then(function (res) {
           if (res.error) {
             btn.disabled = false;
@@ -1194,57 +1057,105 @@
         });
     });
 
+    $('orders-bulk').addEventListener('click', function (event) {
+      var b = event.target.closest('button[data-bulk]');
+      if (!b) return;
+      var ids = ordersCache.filter(function (o) {
+        var q = $('order-search').value.trim().toLowerCase();
+        if (!orderInView(o, ordersView)) return false;
+        if (!q) return true;
+        return (o.customer_name + ' ' + o.customer_phone).toLowerCase().indexOf(q) !== -1;
+      }).map(function (o) { return o.id; });
+      if (!ids.length) return;
+
+      var archive = b.getAttribute('data-bulk') === 'archive';
+      if (archive && !window.confirm('Archive ' + ids.length + ' order(s)? They stay in the Archived list.')) return;
+
+      setArchived('orders', ids, archive).then(function (res) {
+        if (res.error) { say('Could not update orders: ' + res.error.message); return; }
+        say(archive ? ids.length + ' order(s) archived.' : ids.length + ' order(s) restored.', true);
+        loadOrders();
+      });
+    });
+
     /* ---------- Reservations ---------- */
 
     function loadReservations() {
       client.from('reservations')
-        .select('id, reservation_date, reservation_time, guests, customer_name, customer_phone, notes, status, created_at')
+        .select('id, reservation_date, reservation_time, guests, customer_name, customer_phone, notes, status, created_at, archived_at')
         .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(300)
         .then(function (res) {
-          if (res.error) {
-            say('Could not load reservations: ' + res.error.message);
-            return;
-          }
+          if (res.error) { say('Could not load reservations: ' + res.error.message); return; }
           reservationsCache = res.data || [];
           renderReservations();
         });
     }
 
+    function resInView(r, view) {
+      if (view === 'archived') return !!r.archived_at;
+      if (r.archived_at) return false;
+      if (view === 'new') return RES_NEW.indexOf(r.status) !== -1;
+      if (view === 'done') return RES_DONE.indexOf(r.status) !== -1;
+      return true;
+    }
+
     function renderReservations() {
       var q = $('res-search').value.trim().toLowerCase();
+      var counts = {
+        new: reservationsCache.filter(function (r) { return resInView(r, 'new'); }).length,
+        done: reservationsCache.filter(function (r) { return resInView(r, 'done'); }).length,
+        archived: reservationsCache.filter(function (r) { return resInView(r, 'archived'); }).length
+      };
+
+      $('res-subtabs').innerHTML = subTabsHtml('res', [
+        { key: 'new', label: 'New', count: counts.new },
+        { key: 'done', label: 'Settled', count: counts.done },
+        { key: 'archived', label: 'Archived', count: counts.archived }
+      ], resView);
+
       var rows = reservationsCache.filter(function (r) {
+        if (!resInView(r, resView)) return false;
         if (!q) return true;
         return (r.customer_name + ' ' + r.customer_phone).toLowerCase().indexOf(q) !== -1;
       });
 
+      $('res-bulk').innerHTML = bulkBarHtml('reservations', resView, rows.length);
+
       if (!rows.length) {
-        $('reservations-list').innerHTML = '<p class="muted">' + (q ? 'No reservations match your search.' : 'No reservations yet.') + '</p>';
+        $('reservations-list').innerHTML = '<p class="empty">' + (q ? 'No reservations match your search.' : 'Nothing here right now.') + '</p>';
         return;
       }
 
-      var html = '';
-      rows.forEach(function (r) {
-        var confirmed = r.status === 'confirmed';
+      $('reservations-list').innerHTML = rows.map(function (r) {
         var label = capitalise(r.status.replace('_', ' '));
+        var archivedBtn = r.archived_at
+          ? '<button type="button" class="quiet" data-restore="reservations" data-id="' + escapeHtml(r.id) + '">Restore</button>'
+          : '<button type="button" class="quiet" data-archive="reservations" data-id="' + escapeHtml(r.id) + '">Archive</button>';
 
-        html += '<div class="item-row" data-reservation-id="' + escapeHtml(r.id) + '" data-current="' + escapeHtml(r.status) + '" data-selected="' + escapeHtml(r.status) + '">' +
+        return '<div class="item-row' + (r.archived_at ? ' is-archived' : '') + '" data-reservation-id="' + escapeHtml(r.id) + '" data-current="' + escapeHtml(r.status) + '" data-selected="' + escapeHtml(r.status) + '">' +
           '<div class="who">' + escapeHtml(r.customer_name) + ' · ' + escapeHtml(r.guests) + ' guest(s)</div>' +
           '<div>' + escapeHtml(r.reservation_date) + ' at ' + escapeHtml(r.reservation_time) + '</div>' +
           '<div class="muted">Phone: ' + escapeHtml(r.customer_phone) + '</div>' +
           (r.notes ? '<div class="muted">Notes: ' + escapeHtml(r.notes) + '</div>' : '') +
-          '<div><span class="tag' + (confirmed ? '' : ' off') + '">' + escapeHtml(label) + '</span></div>' +
+          '<div><span class="tag' + (r.status === 'confirmed' ? '' : ' off') + '">' + escapeHtml(label) + '</span></div>' +
           '<div class="status-label">Decision</div>' +
           segmentsHtml(RESERVATION_STATUSES, r.status) +
           '<div class="row-actions">' +
             '<button type="button" class="saved" data-save="reservation" data-id="' + escapeHtml(r.id) + '" disabled>Saved ✓</button>' +
+            archivedBtn +
           '</div></div>';
-      });
-
-      $('reservations-list').innerHTML = html;
+      }).join('');
     }
 
     $('res-search').addEventListener('input', renderReservations);
+
+    $('res-subtabs').addEventListener('click', function (event) {
+      var b = event.target.closest('.sub-tab');
+      if (!b) return;
+      resView = b.getAttribute('data-view');
+      renderReservations();
+    });
 
     $('reservations-list').addEventListener('click', function (event) {
       var seg = event.target.closest('.seg');
@@ -1255,20 +1166,27 @@
         return;
       }
 
+      var archiveBtn = event.target.closest('button[data-archive], button[data-restore]');
+      if (archiveBtn) {
+        var archive = archiveBtn.hasAttribute('data-archive');
+        setArchived('reservations', [archiveBtn.getAttribute('data-id')], archive)
+          .then(function (res) {
+            if (res.error) { say('Could not update the reservation: ' + res.error.message); return; }
+            say(archive ? 'Reservation archived.' : 'Reservation restored.', true);
+            loadReservations();
+          });
+        return;
+      }
+
       var btn = event.target.closest('button[data-save="reservation"]');
       if (!btn || btn.disabled) return;
-
       var resRow = btn.closest('[data-reservation-id]');
       var id = btn.getAttribute('data-id');
       var status = resRow.getAttribute('data-selected');
-
       btn.disabled = true;
       btn.textContent = 'Saving...';
-
       // Only status and updated_at can be changed. The database blocks anything else.
-      client.from('reservations')
-        .update({ status: status, updated_at: new Date().toISOString() })
-        .eq('id', id)
+      client.from('reservations').update({ status: status, updated_at: new Date().toISOString() }).eq('id', id)
         .then(function (res) {
           if (res.error) {
             btn.disabled = false;
@@ -1281,6 +1199,27 @@
         });
     });
 
+    $('res-bulk').addEventListener('click', function (event) {
+      var b = event.target.closest('button[data-bulk]');
+      if (!b) return;
+      var q = $('res-search').value.trim().toLowerCase();
+      var ids = reservationsCache.filter(function (r) {
+        if (!resInView(r, resView)) return false;
+        if (!q) return true;
+        return (r.customer_name + ' ' + r.customer_phone).toLowerCase().indexOf(q) !== -1;
+      }).map(function (r) { return r.id; });
+      if (!ids.length) return;
+
+      var archive = b.getAttribute('data-bulk') === 'archive';
+      if (archive && !window.confirm('Archive ' + ids.length + ' reservation(s)? They stay in the Archived list.')) return;
+
+      setArchived('reservations', ids, archive).then(function (res) {
+        if (res.error) { say('Could not update reservations: ' + res.error.message); return; }
+        say(archive ? ids.length + ' reservation(s) archived.' : ids.length + ' reservation(s) restored.', true);
+        loadReservations();
+      });
+    });
+
     /* ---------- Staff (super admins only) ---------- */
 
     function loadStaff() {
@@ -1288,10 +1227,7 @@
         .select('user_id, email, role, is_active')
         .order('created_at', { ascending: true })
         .then(function (res) {
-          if (res.error) {
-            say('Could not load staff: ' + res.error.message);
-            return;
-          }
+          if (res.error) { say('Could not load staff: ' + res.error.message); return; }
           renderStaff(res.data || []);
         });
     }
@@ -1306,8 +1242,7 @@
         var id = row.user_id;
 
         if (!row.is_active) {
-          pendingHtml += '<div class="item-row">' +
-            '<div class="who">' + email + '</div>' +
+          pendingHtml += '<div class="item-row"><div class="who">' + email + '</div>' +
             '<div><span class="tag off">Pending approval</span></div>' +
             '<div class="row-actions">' +
               '<button class="primary" type="button" data-action="approve" data-role="staff" data-id="' + id + '">Approve as staff</button>' +
@@ -1321,8 +1256,7 @@
         var nextRole = row.role === 'super_admin' ? 'staff' : 'super_admin';
         var nextRoleLabel = row.role === 'super_admin' ? 'Make staff' : 'Make super admin';
 
-        activeHtml += '<div class="item-row">' +
-          '<div class="who">' + email + (isMe ? ' (you)' : '') + '</div>' +
+        activeHtml += '<div class="item-row"><div class="who">' + email + (isMe ? ' (you)' : '') + '</div>' +
           '<div><span class="tag">' + roleLabel + '</span><span class="tag">Active</span></div>' +
           '<div class="row-actions">' +
             '<button type="button" data-action="role" data-role="' + nextRole + '" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>' + nextRoleLabel + '</button>' +
@@ -1338,7 +1272,6 @@
     $('panel-staff').addEventListener('click', function (event) {
       var btn = event.target.closest('button[data-action]');
       if (!btn || btn.disabled) return;
-
       var id = btn.getAttribute('data-id');
       var action = btn.getAttribute('data-action');
       var request;
@@ -1357,10 +1290,7 @@
       }
 
       request.then(function (res) {
-        if (res.error) {
-          say('Could not update staff: ' + res.error.message);
-          return;
-        }
+        if (res.error) { say('Could not update staff: ' + res.error.message); return; }
         say('Staff list updated.', true);
         loadStaff();
       });
@@ -1370,10 +1300,7 @@
 
     client.auth.getSession().then(function (result) {
       var session = result.data.session;
-      if (!session) {
-        goToLogin();
-        return;
-      }
+      if (!session) { goToLogin(); return; }
 
       return client
         .from('staff')
@@ -1389,10 +1316,7 @@
           }
 
           var row = res.data;
-          if (!row) {
-            showDenied('Access denied. Your account has not been set up as staff.');
-            return;
-          }
+          if (!row) { showDenied('Access denied. Your account has not been set up as staff.'); return; }
           if (!row.is_active) {
             showDenied('Your access request is waiting for approval. You will be able to sign in once it is approved.');
             return;
@@ -1417,7 +1341,6 @@
           loadReservations();
           refreshAlerts();
 
-          // Check for new orders and reservations every minute while the page is open
           setInterval(function () {
             refreshAlerts();
             if ($('panel-orders').classList.contains('is-active')) loadOrders();
@@ -1434,7 +1357,6 @@
       say('');
       this.disabled = true;
       this.textContent = 'Signing out...';
-
       client.auth.signOut({ scope: 'local' })
         .catch(function () {})
         .then(function () {

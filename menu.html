@@ -18,100 +18,87 @@
 </head>
 <body data-page="menu">
   <section class="featured page-top" id="menu">
-    <h2>Featured Dishes</h2>
-    <div class="dish-grid">
-      <article class="dish" data-name="Signature Curry" data-price="4500">
-        <img src="images/dish-1.jpg" alt="Signature dish one">
-        <h3>Signature Curry</h3>
-        <p>Slow-cooked with aromatic spices and fresh herbs.</p>
-        <div class="dish-foot">
-          <span class="price">₦4,500</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Golden Rice" data-price="3500">
-        <img src="images/dish-2.jpg" alt="Signature dish two">
-        <h3>Golden Rice</h3>
-        <p>Fragrant rice finished with seasonal vegetables.</p>
-        <div class="dish-foot">
-          <span class="price">₦3,500</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="House Special" data-price="6000">
-        <img src="images/dish-3.jpg" alt="Signature dish three">
-        <h3>House Special</h3>
-        <p>Our chef's selection, prepared fresh each day.</p>
-        <div class="dish-foot">
-          <span class="price">₦6,000</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Spiced Grill" data-price="5500">
-        <img src="images/dish-4.jpg" alt="Signature dish four">
-        <h3>Spiced Grill</h3>
-        <p>Charred over open flame with a smoky finish.</p>
-        <div class="dish-foot">
-          <span class="price">₦5,500</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Garden Plate" data-price="3000">
-        <img src="images/dish-5.jpg" alt="Signature dish five">
-        <h3>Garden Plate</h3>
-        <p>Fresh seasonal vegetables with a bright dressing.</p>
-        <div class="dish-foot">
-          <span class="price">₦3,000</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Royal Platter" data-price="9500">
-        <img src="images/dish-6.jpg" alt="Signature dish six">
-        <h3>Royal Platter</h3>
-        <p>A generous selection for sharing.</p>
-        <div class="dish-foot">
-          <span class="price">₦9,500</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Saffron Pudding" data-price="2500">
-        <img src="images/dessert-1.jpg" alt="Dessert one">
-        <h3>Saffron Pudding</h3>
-        <p>Delicately sweet, finished with toasted nuts.</p>
-        <div class="dish-foot">
-          <span class="price">₦2,500</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Honey Cake" data-price="2000">
-        <img src="images/dessert-2.jpg" alt="Dessert two">
-        <h3>Honey Cake</h3>
-        <p>Warm, soft and lightly spiced.</p>
-        <div class="dish-foot">
-          <span class="price">₦2,000</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Mint Cooler" data-price="1500">
-        <img src="images/drink-1.jpg" alt="Drink one">
-        <h3>Mint Cooler</h3>
-        <p>Fresh mint and lime over crushed ice.</p>
-        <div class="dish-foot">
-          <span class="price">₦1,500</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Signature Tea" data-price="1200">
-        <img src="images/drink-2.jpg" alt="Drink two">
-        <h3>Signature Tea</h3>
-        <p>Brewed slowly with cardamom and ginger.</p>
-        <div class="dish-foot">
-          <span class="price">₦1,200</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
+    <div class="section-head">
+      <h2>Our Menu</h2>
+      <p>Every dish is prepared fresh. Tap Add to build your order.</p>
     </div>
+    <p class="muted-line" id="menu-status">Loading the menu...</p>
+    <div id="menu-root"></div>
   </section>
+
+  <script>
+    // Same public values as js/main.js. Never put the secret key here.
+    var SUPABASE_URL = 'PASTE_PROJECT_URL_HERE';
+    var SUPABASE_KEY = 'PASTE_PUBLISHABLE_KEY_HERE';
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function naira(amount) {
+      return '\u20A6' + String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function dishCard(item) {
+      var img = item.image_file
+        ? '<img src="images/' + escapeHtml(item.image_file) + '" alt="' + escapeHtml(item.name) + '" loading="lazy" onerror="this.remove()">'
+        : '';
+
+      return '<article class="dish" data-name="' + escapeHtml(item.name) + '" data-price="' + item.price_naira + '">' +
+        img +
+        '<h3>' + escapeHtml(item.name) + '</h3>' +
+        '<p>' + escapeHtml(item.description || '') + '</p>' +
+        '<div class="dish-foot">' +
+          '<span class="price">' + naira(item.price_naira) + '</span>' +
+          '<button class="add-btn" type="button">Add</button>' +
+        '</div>' +
+      '</article>';
+    }
+
+    function renderMenu(items) {
+      var root = document.getElementById('menu-root');
+      var status = document.getElementById('menu-status');
+
+      if (!items.length) {
+        status.textContent = 'Our menu is being updated. Please check back soon.';
+        root.innerHTML = '';
+        return;
+      }
+
+      status.textContent = '';
+
+      // Group dishes by category, in the order staff set
+      var groups = [];
+      var byName = {};
+      items.forEach(function (item) {
+        if (!byName[item.category]) {
+          byName[item.category] = [];
+          groups.push(item.category);
+        }
+        byName[item.category].push(item);
+      });
+
+      root.innerHTML = groups.map(function (cat) {
+        return '<h3 class="menu-category">' + escapeHtml(cat) + '</h3>' +
+          '<div class="dish-grid">' + byName[cat].map(dishCard).join('') + '</div>';
+      }).join('');
+    }
+
+    fetch(SUPABASE_URL + '/rest/v1/menu_items?select=name,category,price_naira,description,image_file,featured,sort_order&available=eq.true&order=sort_order.asc', {
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('menu failed');
+        return res.json();
+      })
+      .then(renderMenu)
+      .catch(function () {
+        document.getElementById('menu-status').textContent =
+          'We could not load the menu right now. Please refresh the page.';
+      });
+  </script>
 
   <script src="js/main.js" defer></script>
 </body>

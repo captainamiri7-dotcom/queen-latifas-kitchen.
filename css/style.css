@@ -1930,3 +1930,148 @@ body:has(.checkout-submit[aria-busy="true"])::after {
     animation: none;
   }
 }
+/* ===== Scroll motion v2 ===== */
+@supports (animation-timeline: view()) {
+
+  /* Gold progress line across the top of the page */
+  body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    z-index: 1100;
+    background: linear-gradient(90deg, var(--accent), var(--brand-accent));
+    box-shadow: 0 0 10px rgba(232, 133, 60, 0.6);
+    transform-origin: left center;
+    transform: scaleX(0);
+    animation: progress-grow linear both;
+    animation-timeline: scroll(root);
+  }
+
+  /* Section headings open up from a wide tracking */
+  .section-head h2 {
+    animation: heading-open linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+
+  /* Cards rise, sharpen and settle, with a short stagger */
+  .dish,
+  .quick-card,
+  .wa-btn,
+  .fact {
+    animation: card-materialise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+
+  .dish:nth-child(2),
+  .quick-card:nth-child(2),
+  .wa-btn:nth-child(2),
+  .fact:nth-child(2) {
+    animation-range: entry 7% entry 47%;
+  }
+
+  .dish:nth-child(3),
+  .quick-card:nth-child(3),
+  .wa-btn:nth-child(3),
+  .fact:nth-child(3) {
+    animation-range: entry 14% entry 54%;
+  }
+
+  /* Photos unveil from a framed crop into full view */
+  .dish img,
+  .gallery-grid img {
+    animation: photo-unveil linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+
+  /* Timeline entries slide in from the left, one after another */
+  .timeline li {
+    animation: timeline-slide linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+
+  .timeline li:nth-child(2) {
+    animation-range: entry 8% entry 48%;
+  }
+
+  .timeline li:nth-child(3) {
+    animation-range: entry 16% entry 56%;
+  }
+}
+
+@keyframes progress-grow {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes heading-open {
+  from {
+    opacity: 0;
+    letter-spacing: 0.35em;
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    letter-spacing: normal;
+    filter: blur(0);
+  }
+}
+
+@keyframes card-materialise {
+  from {
+    opacity: 0;
+    translate: 0 48px;
+    scale: 0.94;
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes photo-unveil {
+  from {
+    clip-path: inset(10% 6% 10% 6% round 16px);
+    filter: brightness(1.25) saturate(0.6);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 16px);
+    filter: brightness(1) saturate(1);
+  }
+}
+
+@keyframes timeline-slide {
+  from {
+    opacity: 0;
+    translate: -24px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* Reduced motion: show everything at once, with no movement */
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .section-head h2,
+  .dish,
+  .quick-card,
+  .wa-btn,
+  .fact,
+  .dish img,
+  .gallery-grid img,
+  .timeline li {
+    animation: none !important;
+  }
+}

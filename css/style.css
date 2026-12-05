@@ -2152,3 +2152,12 @@ body:has(.checkout-submit[aria-busy="true"])::after {
   border-color: var(--accent);
   color: var(--accent);
 }
+.menu-category {
+  margin: 2.25rem 0 0.25rem;
+  font-size: 1.6rem;
+}
+
+.muted-line {
+  text-align: center;
+  color: var(--muted);
+}

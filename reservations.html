@@ -24,40 +24,36 @@
     </div>
 
     <form class="reserve-form" id="reserve-form" novalidate>
-      <div class="form-row">
-        <label class="field">
-          <span>Date</span>
-          <input type="date" id="res-date" name="date" required>
-        </label>
-        <label class="field">
-          <span>Time</span>
-          <select id="res-time" name="time" required>
-            <option value="">Select a time</option>
-            <option>12:00</option>
-            <option>13:00</option>
-            <option>14:00</option>
-            <option>18:00</option>
-            <option>19:00</option>
-            <option>20:00</option>
-            <option>21:00</option>
-          </select>
-        </label>
+      <label class="field">
+        <span>Date</span>
+        <input type="date" id="res-date" name="date" required>
+      </label>
+
+      <span class="pill-label">Time</span>
+      <input type="hidden" id="res-time" name="time" value="">
+      <div class="pill-group" data-pick="res-time" role="group" aria-label="Time">
+        <button type="button" class="pill" data-value="11:00" aria-pressed="false">11:00</button>
+        <button type="button" class="pill" data-value="12:00" aria-pressed="false">12:00</button>
+        <button type="button" class="pill" data-value="13:00" aria-pressed="false">13:00</button>
+        <button type="button" class="pill" data-value="14:00" aria-pressed="false">14:00</button>
+        <button type="button" class="pill" data-value="18:00" aria-pressed="false">18:00</button>
+        <button type="button" class="pill" data-value="19:00" aria-pressed="false">19:00</button>
+        <button type="button" class="pill" data-value="20:00" aria-pressed="false">20:00</button>
+        <button type="button" class="pill" data-value="21:00" aria-pressed="false">21:00</button>
       </div>
 
-      <label class="field">
-        <span>Number of guests</span>
-        <select id="res-guests" name="guests" required>
-          <option value="">Select guests</option>
-          <option>1</option>
-          <option>2</option>
-          <option>3</option>
-          <option>4</option>
-          <option>5</option>
-          <option>6</option>
-          <option>7 to 10</option>
-          <option>More than 10</option>
-        </select>
-      </label>
+      <span class="pill-label">Number of guests</span>
+      <input type="hidden" id="res-guests" name="guests" value="">
+      <div class="pill-group" data-pick="res-guests" role="group" aria-label="Number of guests">
+        <button type="button" class="pill" data-value="1" aria-pressed="false">1</button>
+        <button type="button" class="pill" data-value="2" aria-pressed="false">2</button>
+        <button type="button" class="pill" data-value="3" aria-pressed="false">3</button>
+        <button type="button" class="pill" data-value="4" aria-pressed="false">4</button>
+        <button type="button" class="pill" data-value="5" aria-pressed="false">5</button>
+        <button type="button" class="pill" data-value="6" aria-pressed="false">6</button>
+        <button type="button" class="pill" data-value="7 to 10" aria-pressed="false">7 to 10</button>
+        <button type="button" class="pill" data-value="More than 10" aria-pressed="false">More than 10</button>
+      </div>
 
       <label class="field">
         <span>Your name</span>
@@ -81,6 +77,26 @@
 
     <p class="checkout-note reserve-note">Reservations are recommended for weekends and groups of six or more.</p>
   </section>
+
+  <script>
+    // Fills the hidden time and guest fields when a pill is tapped
+    document.querySelectorAll('.pill-group').forEach(function (group) {
+      var target = document.getElementById(group.getAttribute('data-pick'));
+
+      group.addEventListener('click', function (event) {
+        var pill = event.target.closest('.pill');
+        if (!pill) return;
+
+        target.value = pill.getAttribute('data-value');
+
+        group.querySelectorAll('.pill').forEach(function (p) {
+          var on = p === pill;
+          p.classList.toggle('is-on', on);
+          p.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+    });
+  </script>
 
   <script src="js/main.js" defer></script>
 </body>

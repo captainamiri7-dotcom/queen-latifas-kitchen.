@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function () {
+      var mode = 'system';
+      try { mode = localStorage.getItem('qlk-theme') || 'system'; } catch (e) {}
+      var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Reserve a Table | Queen Lateefa's Kitchen</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="reservations">
+  <section class="reservations page-top" id="reservations">
+    <div class="section-head">
+      <h2>Reserve a Table</h2>
+      <p>Choose your date, time and party size. We'll confirm your table on WhatsApp.</p>
+    </div>
+
+    <form class="reserve-form" id="reserve-form" novalidate>
+      <div class="form-row">
+        <label class="field">
+          <span>Date</span>
+          <input type="date" id="res-date" name="date" required>
+        </label>
+        <label class="field">
+          <span>Time</span>
+          <select id="res-time" name="time" required>
+            <option value="">Select a time</option>
+            <option>12:00</option>
+            <option>13:00</option>
+            <option>14:00</option>
+            <option>18:00</option>
+            <option>19:00</option>
+            <option>20:00</option>
+            <option>21:00</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Number of guests</span>
+        <select id="res-guests" name="guests" required>
+          <option value="">Select guests</option>
+          <option>1</option>
+          <option>2</option>
+          <option>3</option>
+          <option>4</option>
+          <option>5</option>
+          <option>6</option>
+          <option>7 to 10</option>
+          <option>More than 10</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Your name</span>
+        <input type="text" id="res-name" name="name" autocomplete="name">
+      </label>
+
+      <label class="field">
+        <span>Phone number</span>
+        <input type="tel" id="res-phone" name="phone" autocomplete="tel" inputmode="tel">
+      </label>
+
+      <label class="field">
+        <span>Special requests (optional)</span>
+        <textarea id="res-notes" name="notes" rows="2"></textarea>
+      </label>
+
+      <p class="field-error" id="res-error" role="alert"></p>
+
+      <button class="checkout-submit" type="submit">Send reservation on WhatsApp</button>
+    </form>
+
+    <p class="checkout-note reserve-note">Reservations are recommended for weekends and groups of six or more.</p>
+  </section>
+
+  <script src="js/main.js" defer></script>
+</body>
+</html>

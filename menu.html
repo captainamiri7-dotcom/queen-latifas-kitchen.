@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function () {
+      var mode = 'system';
+      try { mode = localStorage.getItem('qlk-theme') || 'system'; } catch (e) {}
+      var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Menu | Queen Lateefa's Kitchen</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="menu">
+  <section class="featured page-top" id="menu">
+    <h2>Featured Dishes</h2>
+    <div class="dish-grid">
+      <article class="dish" data-name="Signature Curry" data-price="4500">
+        <img src="images/dish-1.jpg" alt="Signature dish one">
+        <h3>Signature Curry</h3>
+        <p>Slow-cooked with aromatic spices and fresh herbs.</p>
+        <div class="dish-foot">
+          <span class="price">₦4,500</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Golden Rice" data-price="3500">
+        <img src="images/dish-2.jpg" alt="Signature dish two">
+        <h3>Golden Rice</h3>
+        <p>Fragrant rice finished with seasonal vegetables.</p>
+        <div class="dish-foot">
+          <span class="price">₦3,500</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="House Special" data-price="6000">
+        <img src="images/dish-3.jpg" alt="Signature dish three">
+        <h3>House Special</h3>
+        <p>Our chef's selection, prepared fresh each day.</p>
+        <div class="dish-foot">
+          <span class="price">₦6,000</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Spiced Grill" data-price="5500">
+        <img src="images/dish-4.jpg" alt="Signature dish four">
+        <h3>Spiced Grill</h3>
+        <p>Charred over open flame with a smoky finish.</p>
+        <div class="dish-foot">
+          <span class="price">₦5,500</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Garden Plate" data-price="3000">
+        <img src="images/dish-5.jpg" alt="Signature dish five">
+        <h3>Garden Plate</h3>
+        <p>Fresh seasonal vegetables with a bright dressing.</p>
+        <div class="dish-foot">
+          <span class="price">₦3,000</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Royal Platter" data-price="9500">
+        <img src="images/dish-6.jpg" alt="Signature dish six">
+        <h3>Royal Platter</h3>
+        <p>A generous selection for sharing.</p>
+        <div class="dish-foot">
+          <span class="price">₦9,500</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Saffron Pudding" data-price="2500">
+        <img src="images/dessert-1.jpg" alt="Dessert one">
+        <h3>Saffron Pudding</h3>
+        <p>Delicately sweet, finished with toasted nuts.</p>
+        <div class="dish-foot">
+          <span class="price">₦2,500</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Honey Cake" data-price="2000">
+        <img src="images/dessert-2.jpg" alt="Dessert two">
+        <h3>Honey Cake</h3>
+        <p>Warm, soft and lightly spiced.</p>
+        <div class="dish-foot">
+          <span class="price">₦2,000</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Mint Cooler" data-price="1500">
+        <img src="images/drink-1.jpg" alt="Drink one">
+        <h3>Mint Cooler</h3>
+        <p>Fresh mint and lime over crushed ice.</p>
+        <div class="dish-foot">
+          <span class="price">₦1,500</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+      <article class="dish" data-name="Signature Tea" data-price="1200">
+        <img src="images/drink-2.jpg" alt="Drink two">
+        <h3>Signature Tea</h3>
+        <p>Brewed slowly with cardamom and ginger.</p>
+        <div class="dish-foot">
+          <span class="price">₦1,200</span>
+          <button class="add-btn" type="button">Add</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <script src="js/main.js" defer></script>
+</body>
+</html>

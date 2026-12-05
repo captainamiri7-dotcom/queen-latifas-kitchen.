@@ -83,7 +83,7 @@
   </style>
 </head>
 <body>
-  <div class="loading" id="loading">Checking your sign-in...</div>
+  <div class="loading" id="loading">Checking your access...</div>
 
   <main id="app" class="hidden">
     <header>
@@ -96,7 +96,7 @@
     <p class="message" id="message" role="alert"></p>
 
     <section class="card">
-      <h2>Welcome</h2>
+      <h2 id="role-title">Welcome</h2>
       <p class="muted">You are signed in. The orders, reservations, menu, and other sections will be added here in the next stages.</p>
     </section>
   </main>
@@ -111,10 +111,8 @@
     var signOutButton = document.getElementById('sign-out');
     var message = document.getElementById('message');
 
-    // Removes any saved Supabase session from this phone's browser storage
     function clearStoredSession() {
-      var stores = [window.localStorage, window.sessionStorage];
-      stores.forEach(function (store) {
+      [window.localStorage, window.sessionStorage].forEach(function (store) {
         try {
           var keys = [];
           for (var i = 0; i < store.length; i++) {
@@ -125,22 +123,53 @@
       });
     }
 
-    function goToLogin() {
-      window.location.replace('login.html?signedout=1');
+    function goToLogin(reason) {
+      window.location.replace('login.html' + (reason ? '?' + reason : ''));
     }
 
-    // Show the dashboard only when a session exists
+    function showDenied() {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('loading').textContent = 'Access denied. Your account is not set up as staff.';
+      document.getElementById('loading').classList.remove('hidden');
+      client.auth.signOut({ scope: 'local' }).catch(function () {})
+        .then(function () { clearStoredSession(); });
+    }
+
+    // 1. Need a session. 2. Need an active row in staff. Only then show the dashboard.
     client.auth.getSession().then(function (result) {
       var session = result.data.session;
-
       if (!session) {
         goToLogin();
         return;
       }
 
-      document.getElementById('who').textContent = 'Signed in as ' + session.user.email;
-      document.getElementById('loading').classList.add('hidden');
-      document.getElementById('app').classList.remove('hidden');
+      return client
+        .from('staff')
+        .select('role, is_active')
+        .eq('user_id', session.user.id)
+        .maybeSingle()
+        .then(function (res) {
+          if (res.error) {
+            message.textContent = 'Could not check your access. Please try again.';
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            return;
+          }
+
+          var row = res.data;
+          if (!row || !row.is_active) {
+            showDenied();
+            return;
+          }
+
+          document.getElementById('who').textContent =
+            'Signed in as ' + session.user.email;
+          document.getElementById('role-title').textContent =
+            row.role === 'super_admin' ? 'Super Admin' : 'Staff';
+          document.getElementById('loading').classList.add('hidden');
+          document.getElementById('app').classList.remove('hidden');
+        });
     });
 
     // Sign out: tell Supabase, clear this phone's copy either way, then go to sign-in
@@ -150,10 +179,10 @@
       signOutButton.textContent = 'Signing out...';
 
       client.auth.signOut({ scope: 'local' })
-        .catch(function () { /* still clear below */ })
+        .catch(function () {})
         .then(function () {
           clearStoredSession();
-          goToLogin();
+          goToLogin('signedout=1');
         });
     });
   </script>

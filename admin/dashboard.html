@@ -43,7 +43,7 @@
       color: var(--text);
       font-family: 'DM Sans', system-ui, sans-serif;
     }
-    .loading { display: grid; place-items: center; min-height: 80vh; color: var(--muted); text-align: center; }
+    .loading { display: grid; place-items: center; min-height: 80vh; color: var(--muted); text-align: center; padding: 1rem; }
     .hidden { display: none !important; }
     header {
       display: flex;
@@ -74,31 +74,25 @@
       font-size: 1.3rem;
       font-weight: 600;
     }
-    button, select, input {
-      font: inherit;
-      font-size: 0.9rem;
-      border-radius: 10px;
-      color: var(--text);
+    .card h3 {
+      margin: 1.25rem 0 0.25rem;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.1rem;
+      font-weight: 600;
     }
     button {
       padding: 0.55rem 0.9rem;
       border: 1px solid var(--accent);
+      border-radius: 10px;
       background: transparent;
       color: var(--accent);
+      font: inherit;
+      font-size: 0.9rem;
       cursor: pointer;
     }
     button.primary { background: var(--accent); color: var(--on-accent); }
     button.danger { border-color: var(--error); color: var(--error); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.ghost { border-color: var(--accent); }
-    input, select {
-      padding: 0.6rem 0.8rem;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      width: 100%;
-    }
-    input:focus, select:focus { outline: none; border-color: var(--accent); }
-    .form-grid { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
     .staff-row {
       display: grid;
       gap: 0.5rem;
@@ -122,9 +116,6 @@
     .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
     .message { min-height: 1.2rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
-    @media (min-width: 640px) {
-      .form-grid { grid-template-columns: 2fr 2fr 1fr auto; align-items: end; }
-    }
   </style>
 </head>
 <body>
@@ -148,18 +139,11 @@
     <!-- Only visible to super admins -->
     <section class="card hidden" id="staff-section">
       <h2>Staff</h2>
-      <p class="muted">Add a staff member by their user ID from Authentication → Users. They must already have an account.</p>
+      <h3>Pending requests</h3>
+      <p class="muted">New sign-ups appear here automatically. Approve to give access.</p>
+      <div id="pending-list"></div>
 
-      <form id="add-form" class="form-grid" novalidate>
-        <input type="email" id="new-email" placeholder="Email" autocomplete="off" required>
-        <input type="text" id="new-uid" placeholder="User ID (UID)" autocomplete="off" required>
-        <select id="new-role">
-          <option value="staff">Staff</option>
-          <option value="super_admin">Super admin</option>
-        </select>
-        <button class="primary" type="submit">Add</button>
-      </form>
-
+      <h3>Current staff</h3>
       <div id="staff-list"></div>
     </section>
   </main>
@@ -171,7 +155,7 @@
     var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
 
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    var me = { id: null, role: null };
+    var me = { id: null };
     var message = document.getElementById('message');
 
     function $(id) { return document.getElementById(id); }
@@ -203,9 +187,9 @@
       window.location.replace('login.html' + (reason ? '?' + reason : ''));
     }
 
-    function showDenied() {
+    function showDenied(text) {
       $('app').classList.add('hidden');
-      $('loading').textContent = 'Access denied. Your account is not set up as staff.';
+      $('loading').textContent = text;
       $('loading').classList.remove('hidden');
       client.auth.signOut({ scope: 'local' }).catch(function () {})
         .then(function () { clearStoredSession(); });
@@ -227,58 +211,45 @@
     }
 
     function renderStaff(rows) {
-      var html = '';
+      var pendingHtml = '';
+      var activeHtml = '';
+
       rows.forEach(function (row) {
         var isMe = row.user_id === me.id;
-        var roleLabel = row.role === 'super_admin' ? 'Super admin' : 'Staff';
-        var statusLabel = row.is_active ? 'Active' : 'Deactivated';
+        var email = escapeHtml(row.email);
+        var id = row.user_id;
 
-        html += '<div class="staff-row">' +
-          '<div class="who">' + escapeHtml(row.email) + (isMe ? ' (you)' : '') + '</div>' +
-          '<div><span class="tag">' + roleLabel + '</span>' +
-          '<span class="tag' + (row.is_active ? '' : ' off') + '">' + statusLabel + '</span></div>' +
+        if (!row.is_active) {
+          pendingHtml += '<div class="staff-row">' +
+            '<div class="who">' + email + '</div>' +
+            '<div><span class="tag off">Pending approval</span></div>' +
+            '<div class="row-actions">' +
+              '<button class="primary" type="button" data-action="approve" data-role="staff" data-id="' + id + '">Approve as staff</button>' +
+              '<button type="button" data-action="approve" data-role="super_admin" data-id="' + id + '">Approve as super admin</button>' +
+              '<button class="danger" type="button" data-action="remove" data-id="' + id + '">Reject</button>' +
+            '</div></div>';
+          return;
+        }
+
+        var roleLabel = row.role === 'super_admin' ? 'Super admin' : 'Staff';
+        var nextRole = row.role === 'super_admin' ? 'staff' : 'super_admin';
+        var nextRoleLabel = row.role === 'super_admin' ? 'Make staff' : 'Make super admin';
+
+        activeHtml += '<div class="staff-row">' +
+          '<div class="who">' + email + (isMe ? ' (you)' : '') + '</div>' +
+          '<div><span class="tag">' + roleLabel + '</span><span class="tag">Active</span></div>' +
           '<div class="row-actions">' +
-            '<button type="button" data-action="role" data-id="' + row.user_id + '" data-role="' +
-              (row.role === 'super_admin' ? 'staff' : 'super_admin') + '"' + (isMe ? ' disabled' : '') + '>' +
-              (row.role === 'super_admin' ? 'Make staff' : 'Make super admin') + '</button>' +
-            '<button type="button" data-action="toggle" data-id="' + row.user_id + '" data-active="' +
-              (row.is_active ? 'false' : 'true') + '"' + (isMe ? ' disabled' : '') + '>' +
-              (row.is_active ? 'Deactivate' : 'Activate') + '</button>' +
-            '<button type="button" class="danger" data-action="remove" data-id="' + row.user_id + '"' +
-              (isMe ? ' disabled' : '') + '>Remove</button>' +
+            '<button type="button" data-action="role" data-role="' + nextRole + '" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>' + nextRoleLabel + '</button>' +
+            '<button type="button" data-action="deactivate" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>Deactivate</button>' +
+            '<button type="button" class="danger" data-action="remove" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>Remove</button>' +
           '</div></div>';
       });
-      $('staff-list').innerHTML = html || '<p class="muted">No staff yet.</p>';
+
+      $('pending-list').innerHTML = pendingHtml || '<p class="muted">No pending requests.</p>';
+      $('staff-list').innerHTML = activeHtml || '<p class="muted">No active staff yet.</p>';
     }
 
-    $('add-form').addEventListener('submit', function (event) {
-      event.preventDefault();
-      var email = $('new-email').value.trim();
-      var uid = $('new-uid').value.trim();
-      var role = $('new-role').value;
-
-      if (!email || !uid) {
-        say('Please enter the email and the user ID.');
-        return;
-      }
-
-      client.from('staff')
-        .insert({ user_id: uid, email: email, role: role, is_active: true })
-        .then(function (res) {
-          if (res.error) {
-            say(res.error.code === '23505'
-              ? 'That user is already on the staff list.'
-              : 'Could not add staff: ' + res.error.message);
-            return;
-          }
-          $('new-email').value = '';
-          $('new-uid').value = '';
-          say('Staff member added.', true);
-          loadStaff();
-        });
-    });
-
-    $('staff-list').addEventListener('click', function (event) {
+    $('staff-section').addEventListener('click', function (event) {
       var btn = event.target.closest('button[data-action]');
       if (!btn || btn.disabled) return;
 
@@ -286,12 +257,20 @@
       var action = btn.getAttribute('data-action');
       var request;
 
-      if (action === 'role') {
-        request = client.from('staff').update({ role: btn.getAttribute('data-role') }).eq('user_id', id);
-      } else if (action === 'toggle') {
-        request = client.from('staff').update({ is_active: btn.getAttribute('data-active') === 'true' }).eq('user_id', id);
+      if (action === 'approve') {
+        request = client.from('staff')
+          .update({ is_active: true, role: btn.getAttribute('data-role') })
+          .eq('user_id', id);
+      } else if (action === 'role') {
+        request = client.from('staff')
+          .update({ role: btn.getAttribute('data-role') })
+          .eq('user_id', id);
+      } else if (action === 'deactivate') {
+        request = client.from('staff')
+          .update({ is_active: false })
+          .eq('user_id', id);
       } else if (action === 'remove') {
-        if (!window.confirm('Remove this staff member? They will lose dashboard access.')) return;
+        if (!window.confirm('Remove this person from staff? They will lose dashboard access.')) return;
         request = client.from('staff').delete().eq('user_id', id);
       } else {
         return;
@@ -330,13 +309,16 @@
           }
 
           var row = res.data;
-          if (!row || !row.is_active) {
-            showDenied();
+          if (!row) {
+            showDenied('Access denied. Your account has not been set up as staff.');
+            return;
+          }
+          if (!row.is_active) {
+            showDenied('Your access request is waiting for approval. You will be able to sign in once it is approved.');
             return;
           }
 
           me.id = session.user.id;
-          me.role = row.role;
 
           $('who').textContent = 'Signed in as ' + session.user.email;
           $('role-title').textContent = row.role === 'super_admin' ? 'Super Admin' : 'Staff';
@@ -364,4 +346,4 @@
     });
   </script>
 </body>
-  </html>
+</html>

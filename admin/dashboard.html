@@ -145,6 +145,13 @@
       <div id="orders-list"></div>
     </section>
 
+    <!-- Visible to all active staff -->
+    <section class="card">
+      <h2>Reservations</h2>
+      <p class="muted">Newest first. Confirm or decline each booking, then contact the customer on WhatsApp.</p>
+      <div id="reservations-list"></div>
+    </section>
+
     <!-- Only visible to super admins -->
     <section class="card hidden" id="staff-section">
       <h2>Staff</h2>
@@ -166,7 +173,8 @@
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var me = { id: null, role: null };
     var message = document.getElementById('message');
-    var STATUSES = ['pending', 'confirmed', 'preparing', 'ready', 'dispatched', 'completed', 'cancelled'];
+    var ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'ready', 'dispatched', 'completed', 'cancelled'];
+    var RESERVATION_STATUSES = ['awaiting', 'confirmed', 'declined'];
 
     function $(id) { return document.getElementById(id); }
 
@@ -179,6 +187,10 @@
     function naira(kobo) {
       var amount = Math.round((kobo || 0) / 100);
       return '\u20A6' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function capitalise(s) {
+      return s.charAt(0).toUpperCase() + s.slice(1);
     }
 
     function say(text, ok) {
@@ -239,16 +251,13 @@
         }).join('');
 
         var paid = o.payment_status === 'paid';
-        var when = new Date(o.created_at).toLocaleString();
-
-        var options = STATUSES.map(function (s) {
-          return '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' +
-            s.charAt(0).toUpperCase() + s.slice(1) + '</option>';
+        var options = ORDER_STATUSES.map(function (s) {
+          return '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' + capitalise(s) + '</option>';
         }).join('');
 
         html += '<div class="item-row" data-order-id="' + escapeHtml(o.id) + '">' +
           '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira(o.total_kobo) + '</div>' +
-          '<div class="muted">' + escapeHtml(when) + '</div>' +
+          '<div class="muted">' + escapeHtml(new Date(o.created_at).toLocaleString()) + '</div>' +
           '<div><span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span></div>' +
           '<ul class="lines">' + lines + '</ul>' +
           '<div class="muted">Phone: ' + escapeHtml(o.customer_phone) + '</div>' +
@@ -287,6 +296,76 @@
           }
           say('Order status saved.', true);
           loadOrders();
+        });
+    });
+
+    /* ---------- Reservations (all active staff) ---------- */
+
+    function loadReservations() {
+      client.from('reservations')
+        .select('id, reservation_date, reservation_time, guests, customer_name, customer_phone, notes, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(50)
+        .then(function (res) {
+          if (res.error) {
+            say('Could not load reservations: ' + res.error.message);
+            return;
+          }
+          renderReservations(res.data || []);
+        });
+    }
+
+    function renderReservations(rows) {
+      if (!rows.length) {
+        $('reservations-list').innerHTML = '<p class="muted">No reservations yet.</p>';
+        return;
+      }
+
+      var html = '';
+      rows.forEach(function (r) {
+        var options = RESERVATION_STATUSES.map(function (s) {
+          return '<option value="' + s + '"' + (s === r.status ? ' selected' : '') + '>' + capitalise(s) + '</option>';
+        }).join('');
+
+        html += '<div class="item-row" data-reservation-id="' + escapeHtml(r.id) + '">' +
+          '<div class="who">' + escapeHtml(r.customer_name) + ' · ' + escapeHtml(r.guests) + ' guest(s)</div>' +
+          '<div>' + escapeHtml(r.reservation_date) + ' at ' + escapeHtml(r.reservation_time) + '</div>' +
+          '<div class="muted">Phone: ' + escapeHtml(r.customer_phone) + '</div>' +
+          (r.notes ? '<div class="muted">Notes: ' + escapeHtml(r.notes) + '</div>' : '') +
+          '<div><span class="tag' + (r.status === 'confirmed' ? '' : ' off') + '">' + capitalise(r.status) + '</span></div>' +
+          '<div class="row-actions">' +
+            '<select class="status-select" aria-label="Reservation status">' + options + '</select>' +
+            '<button class="primary" type="button" data-action="save-reservation" data-id="' + escapeHtml(r.id) + '">Save</button>' +
+          '</div></div>';
+      });
+
+      $('reservations-list').innerHTML = html;
+    }
+
+    $('reservations-list').addEventListener('click', function (event) {
+      var btn = event.target.closest('button[data-action="save-reservation"]');
+      if (!btn || btn.disabled) return;
+
+      var row = btn.closest('[data-reservation-id]');
+      var id = btn.getAttribute('data-id');
+      var status = row.querySelector('.status-select').value;
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      // Only status and updated_at can be changed. The database blocks anything else.
+      client.from('reservations')
+        .update({ status: status, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .then(function (res) {
+          btn.disabled = false;
+          btn.textContent = 'Save';
+          if (res.error) {
+            say('Could not update reservation: ' + res.error.message);
+            return;
+          }
+          say('Reservation status saved.', true);
+          loadReservations();
         });
     });
 
@@ -416,6 +495,7 @@
           $('app').classList.remove('hidden');
 
           loadOrders();
+          loadReservations();
 
           if (row.role === 'super_admin') {
             $('staff-section').classList.remove('hidden');

@@ -1,1 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin Sign In | Queen Lateefa's Kitchen</title>
 
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --surface: #FFFFFF;
+      --border: #E5DFD6;
+      --text: #1F1B16;
+      --muted: #6B6259;
+      --accent: #B4472A;
+      --on-accent: #FFFFFF;
+      --error: #9B2C1A;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14110E;
+        --surface: #1E1A16;
+        --border: #332C25;
+        --text: #EDE7DF;
+        --muted: #A79C8E;
+        --accent: #E8853C;
+        --on-accent: #1A0F08;
+        --error: #F2A07E;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1.25rem;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', system-ui, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      padding: 1.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 6px 24px rgba(31, 27, 22, 0.08);
+    }
+    .eyebrow {
+      margin: 0 0 0.4rem;
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    h1 {
+      margin: 0;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 2rem;
+      font-weight: 600;
+    }
+    .muted { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
+    label { display: grid; gap: 0.35rem; margin-top: 1rem; font-size: 0.85rem; font-weight: 500; }
+    input {
+      width: 100%;
+      padding: 0.8rem 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+    input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(180, 71, 42, 0.18); }
+    button {
+      width: 100%;
+      margin-top: 1.25rem;
+      padding: 0.95rem;
+      border: 0;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .message { min-height: 1.2rem; margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--error); }
+    @media (prefers-reduced-motion: no-preference) {
+      .card { animation: card-in 0.6s ease-out both; }
+    }
+    @keyframes card-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <p class="eyebrow">Restaurant staff</p>
+    <h1>Admin sign in</h1>
+    <p class="muted">Queen Lateefa's Kitchen management</p>
+
+    <form id="login-form" novalidate>
+      <label>
+        Email
+        <input type="email" id="email" autocomplete="username" required>
+      </label>
+      <label>
+        Password
+        <input type="password" id="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit" id="submit-btn">Sign in</button>
+      <p class="message" id="message" role="alert"></p>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script>
+    // Replace these two placeholders with your own values.
+    // Use the Project URL and the publishable key (sb_publishable_...).
+    // Never put the secret key in this file.
+    var SUPABASE_URL = https://ajfuerybvxyyxmxesoud.supabase.co;
+    var SUPABASE_KEY = sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc;
+
+    var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var form = document.getElementById('login-form');
+    var message = document.getElementById('message');
+    var button = document.getElementById('submit-btn');
+
+    // If someone is already signed in, skip the form
+    client.auth.getSession().then(function (result) {
+      if (result.data.session) {
+        window.location.replace('dashboard.html');
+      }
+    });
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      message.textContent = '';
+
+      var email = document.getElementById('email').value.trim();
+      var password = document.getElementById('password').value;
+
+      if (!email || !password) {
+        message.textContent = 'Please enter your email and password.';
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = 'Signing in...';
+
+      client.auth.signInWithPassword({ email: email, password: password })
+        .then(function (result) {
+          if (result.error) {
+            // Same message for every failure, so attackers learn nothing
+            message.textContent = 'Those details are not correct. Please try again.';
+            button.disabled = false;
+            button.textContent = 'Sign in';
+            return;
+          }
+          window.location.replace('dashboard.html');
+        })
+        .catch(function () {
+          message.textContent = 'Could not reach the server. Check your connection.';
+          button.disabled = false;
+          button.textContent = 'Sign in';
+        });
+    });
+  </script>
+</body>
+</html>

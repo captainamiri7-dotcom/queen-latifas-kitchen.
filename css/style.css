@@ -1891,3 +1891,42 @@ html.no-intro .button {
     animation: none !important;
   }
 }
+/* ===== Full-screen payment overlay ===== */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background-color: var(--bg);
+  background-image: url("../images/logo-light.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 180px auto;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+body:has(.checkout-submit[aria-busy="true"])::after {
+  opacity: 0.97;
+  visibility: visible;
+  pointer-events: auto;
+  animation: payment-logo-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes payment-logo-pulse {
+  0%,
+  100% {
+    background-size: 170px auto;
+  }
+  50% {
+    background-size: 190px auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:has(.checkout-submit[aria-busy="true"])::after {
+    animation: none;
+  }
+}

@@ -17,6 +17,7 @@
       --accent: #B4472A;
       --on-accent: #FFFFFF;
       --error: #9B2C1A;
+      --ok: #3E6B3A;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -28,6 +29,7 @@
         --accent: #E8853C;
         --on-accent: #1A0F08;
         --error: #F2A07E;
+        --ok: #9BD596;
       }
     }
     * { box-sizing: border-box; }
@@ -49,6 +51,7 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       box-shadow: 0 6px 24px rgba(31, 27, 22, 0.08);
+      animation: card-in 0.6s ease-out both;
     }
     .eyebrow {
       margin: 0 0 0.4rem;
@@ -88,10 +91,17 @@
       cursor: pointer;
     }
     button:disabled { opacity: 0.6; cursor: wait; }
-    .message { min-height: 1.2rem; margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--error); }
-    @media (prefers-reduced-motion: no-preference) {
-      .card { animation: card-in 0.6s ease-out both; }
+    button.link {
+      background: none;
+      color: var(--accent);
+      margin-top: 0.9rem;
+      padding: 0.4rem;
+      font-size: 0.9rem;
+      font-weight: 400;
     }
+    .message { min-height: 1.2rem; margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--error); }
+    .message.ok { color: var(--ok); }
+    .hidden { display: none !important; }
     @keyframes card-in {
       from { opacity: 0; transform: translateY(12px); }
       to { opacity: 1; transform: none; }
@@ -101,8 +111,8 @@
 <body>
   <main class="card">
     <p class="eyebrow">Restaurant staff</p>
-    <h1>Admin sign in</h1>
-    <p class="muted">Queen Lateefa's Kitchen management</p>
+    <h1 id="title">Admin sign in</h1>
+    <p class="muted" id="subtitle">Queen Lateefa's Kitchen management</p>
 
     <form id="login-form" novalidate>
       <label>
@@ -113,9 +123,15 @@
         Password
         <input type="password" id="password" autocomplete="current-password" required>
       </label>
+      <label class="hidden" id="confirm-wrap">
+        Confirm password
+        <input type="password" id="confirm" autocomplete="new-password">
+      </label>
       <button type="submit" id="submit-btn">Sign in</button>
       <p class="message" id="message" role="alert"></p>
     </form>
+
+    <button type="button" class="link" id="mode-btn">New staff? Request access</button>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -130,44 +146,106 @@
     var form = document.getElementById('login-form');
     var message = document.getElementById('message');
     var button = document.getElementById('submit-btn');
+    var modeButton = document.getElementById('mode-btn');
+    var signupMode = false;
 
-    // If someone is already signed in, skip the form
+    function say(text, ok) {
+      message.textContent = text;
+      message.classList.toggle('ok', !!ok);
+    }
+
+    function setBusy(busy, label) {
+      button.disabled = busy;
+      button.textContent = label;
+    }
+
+    function setMode(isSignup) {
+      signupMode = isSignup;
+      document.getElementById('confirm-wrap').classList.toggle('hidden', !isSignup);
+      document.getElementById('title').textContent = isSignup ? 'Request staff access' : 'Admin sign in';
+      document.getElementById('subtitle').textContent = isSignup
+        ? 'The restaurant owner approves each request.'
+        : "Queen Lateefa's Kitchen management";
+      button.textContent = isSignup ? 'Send request' : 'Sign in';
+      modeButton.textContent = isSignup ? 'Already have an account? Sign in' : 'New staff? Request access';
+      document.getElementById('password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+      say('');
+    }
+
+    modeButton.addEventListener('click', function () {
+      setMode(!signupMode);
+    });
+
+    // Already signed in and approved: go straight to the dashboard
     client.auth.getSession().then(function (result) {
-      if (result.data.session) {
+      if (result.data.session && !signupMode) {
         window.location.replace('dashboard.html');
       }
     });
 
+    // Show a message if the dashboard sent the user back
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('signedout')) say('You have been signed out.', true);
+
     form.addEventListener('submit', function (event) {
       event.preventDefault();
-      message.textContent = '';
+      say('');
 
       var email = document.getElementById('email').value.trim();
       var password = document.getElementById('password').value;
+      var confirm = document.getElementById('confirm').value;
 
       if (!email || !password) {
-        message.textContent = 'Please enter your email and password.';
+        say('Please enter your email and password.');
         return;
       }
 
-      button.disabled = true;
-      button.textContent = 'Signing in...';
+      if (signupMode) {
+        if (password.length < 8) {
+          say('Please use a password of at least 8 characters.');
+          return;
+        }
+        if (password !== confirm) {
+          say('The two passwords do not match.');
+          return;
+        }
 
+        setBusy(true, 'Sending request...');
+        client.auth.signUp({ email: email, password: password })
+          .then(function (result) {
+            if (result.error) {
+              say(result.error.message || 'Could not send your request. Please try again.');
+              setBusy(false, 'Send request');
+              return;
+            }
+            // Stay signed out until approved
+            return client.auth.signOut().then(function () {
+              form.reset();
+              setBusy(false, 'Send request');
+              say('Request sent. You can sign in once the restaurant owner approves your access.', true);
+            });
+          })
+          .catch(function () {
+            say('Could not reach the server. Check your connection.');
+            setBusy(false, 'Send request');
+          });
+        return;
+      }
+
+      setBusy(true, 'Signing in...');
       client.auth.signInWithPassword({ email: email, password: password })
         .then(function (result) {
           if (result.error) {
             // Same message for every failure, so attackers learn nothing
-            message.textContent = 'Those details are not correct. Please try again.';
-            button.disabled = false;
-            button.textContent = 'Sign in';
+            say('Those details are not correct. Please try again.');
+            setBusy(false, 'Sign in');
             return;
           }
           window.location.replace('dashboard.html');
         })
         .catch(function () {
-          message.textContent = 'Could not reach the server. Check your connection.';
-          button.disabled = false;
-          button.textContent = 'Sign in';
+          say('Could not reach the server. Check your connection.');
+          setBusy(false, 'Sign in');
         });
     });
   </script>

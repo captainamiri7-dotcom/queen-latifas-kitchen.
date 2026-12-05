@@ -2134,3 +2134,4 @@ body:has(.checkout-submit[aria-busy="true"])::after {
     transform: none;
   }
 }
+.hidden { display: none !important; }

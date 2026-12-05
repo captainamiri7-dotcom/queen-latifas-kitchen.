@@ -92,6 +92,12 @@
     }
     select { color: var(--text); border-color: var(--border); background: var(--surface-2); }
     button.primary { background: var(--accent); color: var(--on-accent); }
+    button.saved {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: transparent;
+    }
+    button.saved:disabled { opacity: 1; cursor: default; }
     button.danger { border-color: var(--error); color: var(--error); }
     button:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
     .item-row {
@@ -198,6 +204,19 @@
       message.classList.toggle('ok', !!ok);
     }
 
+    // Button state for a row: "Saved ✓" while the dropdown matches the stored status,
+    // otherwise "Save" so the change can be stored.
+    function syncRowButton(select) {
+      var row = select.closest('.item-row');
+      var btn = row.querySelector('button[data-action]');
+      var unchanged = select.value === select.getAttribute('data-current');
+
+      btn.disabled = unchanged;
+      btn.classList.toggle('saved', unchanged);
+      btn.classList.toggle('primary', !unchanged);
+      btn.textContent = unchanged ? 'Saved ✓' : 'Save';
+    }
+
     function clearStoredSession() {
       [window.localStorage, window.sessionStorage].forEach(function (store) {
         try {
@@ -264,13 +283,19 @@
           '<div class="muted">Email: ' + escapeHtml(o.customer_email) + '</div>' +
           '<div class="muted">Address: ' + escapeHtml(o.delivery_address) + '</div>' +
           '<div class="row-actions">' +
-            '<select class="status-select" aria-label="Order status">' + options + '</select>' +
-            '<button class="primary" type="button" data-action="save-status" data-id="' + escapeHtml(o.id) + '">Save</button>' +
+            '<select class="status-select" data-current="' + escapeHtml(o.status) + '" aria-label="Order status">' + options + '</select>' +
+            '<button class="saved" type="button" data-action="save-status" data-id="' + escapeHtml(o.id) + '" disabled>Saved ✓</button>' +
           '</div></div>';
       });
 
       $('orders-list').innerHTML = html;
     }
+
+    $('orders-list').addEventListener('change', function (event) {
+      if (event.target.classList.contains('status-select')) {
+        syncRowButton(event.target);
+      }
+    });
 
     $('orders-list').addEventListener('click', function (event) {
       var btn = event.target.closest('button[data-action="save-status"]');
@@ -288,9 +313,9 @@
         .update({ status: status, updated_at: new Date().toISOString() })
         .eq('id', id)
         .then(function (res) {
-          btn.disabled = false;
-          btn.textContent = 'Save';
           if (res.error) {
+            btn.disabled = false;
+            btn.textContent = 'Save';
             say('Could not update order: ' + res.error.message);
             return;
           }
@@ -334,13 +359,19 @@
           (r.notes ? '<div class="muted">Notes: ' + escapeHtml(r.notes) + '</div>' : '') +
           '<div><span class="tag' + (r.status === 'confirmed' ? '' : ' off') + '">' + capitalise(r.status) + '</span></div>' +
           '<div class="row-actions">' +
-            '<select class="status-select" aria-label="Reservation status">' + options + '</select>' +
-            '<button class="primary" type="button" data-action="save-reservation" data-id="' + escapeHtml(r.id) + '">Save</button>' +
+            '<select class="status-select" data-current="' + escapeHtml(r.status) + '" aria-label="Reservation status">' + options + '</select>' +
+            '<button class="saved" type="button" data-action="save-reservation" data-id="' + escapeHtml(r.id) + '" disabled>Saved ✓</button>' +
           '</div></div>';
       });
 
       $('reservations-list').innerHTML = html;
     }
+
+    $('reservations-list').addEventListener('change', function (event) {
+      if (event.target.classList.contains('status-select')) {
+        syncRowButton(event.target);
+      }
+    });
 
     $('reservations-list').addEventListener('click', function (event) {
       var btn = event.target.closest('button[data-action="save-reservation"]');
@@ -358,9 +389,9 @@
         .update({ status: status, updated_at: new Date().toISOString() })
         .eq('id', id)
         .then(function (res) {
-          btn.disabled = false;
-          btn.textContent = 'Save';
           if (res.error) {
+            btn.disabled = false;
+            btn.textContent = 'Save';
             say('Could not update reservation: ' + res.error.message);
             return;
           }

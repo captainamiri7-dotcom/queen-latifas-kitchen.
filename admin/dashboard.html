@@ -108,6 +108,7 @@
       min-width: 0;
     }
     input:focus { outline: none; border-color: var(--accent); }
+    input[type="file"] { padding: 0.4rem; font-size: 0.8rem; }
 
     .item-row, .staff-row {
       display: grid;
@@ -152,35 +153,37 @@
     .seg:hover { border-color: var(--accent); color: var(--text); }
     .seg.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-    /* Menu: headings and compact dish rows */
+    /* Menu */
     .group { margin-top: 1.25rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-    .group-head {
-      display: grid;
-      gap: 0.5rem;
-      grid-template-columns: 1fr;
-      align-items: center;
-    }
+    .group-head { display: grid; gap: 0.5rem; grid-template-columns: 1fr; align-items: center; }
     .group-head input {
       font-family: 'Cormorant Garamond', Georgia, serif;
       font-size: 1.15rem;
       font-weight: 600;
     }
-    .group-head .row-actions { justify-content: flex-start; }
-    .dish-row {
-      display: grid;
-      gap: 0.5rem;
-      padding: 0.7rem 0.8rem;
-      margin-top: 0.5rem;
-      border: 1px solid var(--border);
+    .dish-top { display: grid; grid-template-columns: 64px 1fr; gap: 0.7rem; align-items: start; }
+    .thumb {
+      width: 64px;
+      height: 64px;
+      object-fit: cover;
       border-radius: 12px;
-      background: var(--surface-2);
+      border: 1px solid var(--border);
+      background: var(--border);
     }
-    .dish-fields { display: grid; gap: 0.4rem; grid-template-columns: 1fr; }
-    .dish-foot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: space-between; }
-    .dish-foot .segments { gap: 0.3rem; }
-    .dish-foot .seg { padding: 0.3rem 0.65rem; font-size: 0.78rem; }
-    .dish-foot .row-actions { gap: 0.3rem; }
-    .dish-foot button { padding: 0.4rem 0.7rem; font-size: 0.8rem; }
+    .dish-fields { display: grid; gap: 0.4rem; grid-template-columns: 1fr; min-width: 0; }
+    .dish-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+    .file-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.4rem 0.7rem;
+      border: 1px dashed var(--accent);
+      border-radius: 10px;
+      color: var(--accent);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .file-btn input { display: none; }
+    .seg-small { padding: 0.3rem 0.65rem; font-size: 0.78rem; }
 
     .add-box {
       margin-top: 1rem;
@@ -188,17 +191,17 @@
       border: 1px dashed var(--accent);
       border-radius: 14px;
       display: grid;
-      gap: 0.5rem;
+      gap: 0.6rem;
     }
     .message { min-height: 1.2rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
 
     @media (min-width: 640px) {
-      .group-head { grid-template-columns: 1fr auto auto; }
+      .group-head { grid-template-columns: 1fr auto; }
       .dish-fields { grid-template-columns: 2fr 1.3fr 1fr; }
       .dish-fields .f-desc { grid-column: 1 / -1; }
       .add-box { grid-template-columns: 2fr 1.3fr 1fr; }
-      .add-box .new-desc, .add-box .add-btn-wrap { grid-column: 1 / -1; }
+      .add-box .wide { grid-column: 1 / -1; }
     }
   </style>
 </head>
@@ -223,14 +226,29 @@
     <!-- Visible to all active staff -->
     <section class="card">
       <h2>Menu</h2>
-      <p class="muted">Headings group the dishes on the public menu. Type a new heading when adding a dish to create it.</p>
+      <p class="muted">Headings group the dishes on the public menu. Each dish has a type, meal time and diet, plus an optional photo.</p>
 
-      <div class="add-box">
+      <div class="add-box" id="add-box">
         <input type="text" id="new-name" maxlength="60" placeholder="Dish name">
         <input type="text" id="new-category" maxlength="40" list="heading-options" placeholder="Heading, e.g. Soups">
         <input type="number" id="new-price" min="0" max="1000000" step="50" inputmode="numeric" placeholder="Price (₦)">
-        <input type="text" id="new-desc" class="new-desc" maxlength="200" placeholder="Short description (optional)">
-        <div class="add-btn-wrap"><button class="primary" type="button" id="add-dish-btn">Add dish</button></div>
+        <input type="text" id="new-desc" class="wide" maxlength="200" placeholder="Short description (optional)">
+        <div class="wide">
+          <div class="status-label">Type</div>
+          <div id="add-type"></div>
+        </div>
+        <div class="wide" id="add-meal-wrap">
+          <div class="status-label">Meal time</div>
+          <div id="add-meal"></div>
+        </div>
+        <div class="wide">
+          <div class="status-label">Diet</div>
+          <div id="add-diet"></div>
+        </div>
+        <label class="file-btn wide">Add a photo (optional)
+          <input type="file" id="new-photo" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <div class="wide"><button class="primary" type="button" id="add-dish-btn">Add dish</button></div>
         <datalist id="heading-options"></datalist>
       </div>
 
@@ -272,8 +290,10 @@
     var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     var me = { id: null, role: null };
     var message = document.getElementById('message');
-    var menuCount = 0;
 
+    var TYPES = [['food', 'Food'], ['dessert', 'Dessert'], ['drink', 'Drink']];
+    var MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['all_day', 'All day']];
+    var DIETS = [['normal', 'Normal'], ['diabetic_friendly', 'Diabetic-friendly']];
     var ORDER_STATUSES = [
       ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['preparing', 'Preparing'],
       ['ready', 'Ready'], ['dispatched', 'Dispatched'], ['completed', 'Completed'], ['cancelled', 'Cancelled']
@@ -282,6 +302,11 @@
       ['awaiting', 'Awaiting'], ['cancel_requested', 'Cancel requested'],
       ['confirmed', 'Confirmed'], ['declined', 'Declined'], ['cancelled', 'Cancelled']
     ];
+    var ALLOWED_IMAGES = ['image/jpeg', 'image/png', 'image/webp'];
+    var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+    var dishes = {};
+    var addState = { type: 'food', meal: ['all_day'], diet: ['normal'] };
 
     function $(id) { return document.getElementById(id); }
 
@@ -305,32 +330,46 @@
       message.classList.toggle('ok', !!ok);
     }
 
-    function segmentsHtml(options, current) {
-      return '<div class="segments" role="group" aria-label="Status">' +
+    function pillRow(group, options, selected, multi, small) {
+      return '<div class="segments" role="group">' +
         options.map(function (o) {
-          var on = o[0] === current;
-          return '<button type="button" class="seg' + (on ? ' is-on' : '') + '" data-status="' + o[0] + '" aria-pressed="' + on + '">' +
-            o[1] + '</button>';
+          var on = multi ? selected.indexOf(o[0]) !== -1 : selected === o[0];
+          return '<button type="button" class="seg' + (small ? ' seg-small' : '') + (on ? ' is-on' : '') +
+            '" data-group="' + group + '" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
         }).join('') +
         '</div>';
     }
 
-    function syncRow(row) {
-      var selected = row.getAttribute('data-selected');
-      var stored = row.getAttribute('data-current');
-      var unchanged = selected === stored;
+    function toggleIn(arr, v) {
+      return arr.indexOf(v) !== -1 ? arr.filter(function (x) { return x !== v; }) : arr.concat([v]);
+    }
 
-      row.querySelectorAll('.seg').forEach(function (seg) {
-        var on = seg.getAttribute('data-status') === selected;
-        seg.classList.toggle('is-on', on);
-        seg.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
+    // Updates a dish or the add form when a pill is tapped
+    function applyPill(o, group, val) {
+      if (group === 'type') {
+        o.type = val;
+        if (val !== 'food') o.meal = [];
+        else if (!o.meal.length) o.meal = ['all_day'];
+      } else if (group === 'meal') {
+        o.meal = toggleIn(o.meal, val);
+      } else if (group === 'diet') {
+        o.diet = toggleIn(o.diet, val);
+      } else if (group === 'avail') {
+        o.avail = val === 'true';
+      }
+    }
 
-      var btn = row.querySelector('button[data-save]');
-      btn.disabled = unchanged;
-      btn.classList.toggle('saved', unchanged);
-      btn.classList.toggle('primary', !unchanged);
-      btn.textContent = unchanged ? 'Saved ✓' : 'Save';
+    function fieldsOf(d) {
+      return [d.name, d.category, d.price, d.desc, d.avail, d.type, d.meal, d.diet];
+    }
+
+    function changed(d) {
+      return JSON.stringify(fieldsOf(d)) !== d.orig;
+    }
+
+    function thumbSrc(file) {
+      if (!file) return '';
+      return /^https?:\/\//.test(file) ? file : '../images/' + file;
     }
 
     function clearStoredSession() {
@@ -357,69 +396,110 @@
         .then(function () { clearStoredSession(); });
     }
 
-    /* ---------- Menu: headings and dishes (all active staff) ---------- */
+    function validateImage(file) {
+      if (ALLOWED_IMAGES.indexOf(file.type) === -1) return 'Only JPG, PNG or WebP images are allowed.';
+      if (file.size > MAX_IMAGE_BYTES) return 'This image is larger than 5 MB.';
+      return '';
+    }
+
+    // Uploads a photo to Supabase Storage and returns its public web address
+    function uploadPhoto(file, prefix) {
+      var ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+      var path = prefix + '-' + Date.now() + '.' + ext;
+      return client.storage.from('menu-images')
+        .upload(path, file, { contentType: file.type, upsert: false })
+        .then(function (res) {
+          if (res.error) throw res.error;
+          return client.storage.from('menu-images').getPublicUrl(path).data.publicUrl;
+        });
+    }
+
+    /* ---------- Menu: loading and rendering ---------- */
 
     function loadMenu() {
       client.from('menu_items')
-        .select('id, name, category, price_naira, description, available, sort_order')
+        .select('id, name, category, price_naira, description, image_file, available, dish_type, meal_times, diet, sort_order')
         .order('sort_order', { ascending: true })
         .then(function (res) {
           if (res.error) {
             say('Could not load the menu: ' + res.error.message);
             return;
           }
-          renderMenu(res.data || []);
+          dishes = {};
+          (res.data || []).forEach(function (r) {
+            var d = {
+              id: r.id,
+              name: r.name,
+              category: r.category,
+              price: r.price_naira,
+              desc: r.description || '',
+              avail: !!r.available,
+              type: r.dish_type || 'food',
+              meal: Array.isArray(r.meal_times) ? r.meal_times : [],
+              diet: Array.isArray(r.diet) && r.diet.length ? r.diet : ['normal'],
+              image: r.image_file || ''
+            };
+            d.orig = JSON.stringify(fieldsOf(d));
+            dishes[r.id] = d;
+          });
+          renderMenu();
         });
     }
 
-    function renderMenu(rows) {
-      menuCount = rows.length;
-
-      // Group dishes by heading, keeping the order staff set
+    function renderMenu() {
+      var ids = Object.keys(dishes);
       var groups = [];
       var byCat = {};
-      rows.forEach(function (r) {
-        if (!byCat[r.category]) {
-          byCat[r.category] = [];
-          groups.push(r.category);
+
+      ids.forEach(function (id) {
+        var d = dishes[id];
+        if (!byCat[d.category]) {
+          byCat[d.category] = [];
+          groups.push(d.category);
         }
-        byCat[r.category].push(r);
+        byCat[d.category].push(d);
       });
 
       $('heading-options').innerHTML = groups.map(function (c) {
         return '<option value="' + escapeHtml(c) + '"></option>';
       }).join('');
 
-      if (!rows.length) {
+      if (!ids.length) {
         $('menu-list').innerHTML = '<p class="muted">No dishes yet. Add the first one above.</p>';
+        renderAddForm();
         return;
       }
 
       $('menu-list').innerHTML = groups.map(function (cat) {
         var c = escapeHtml(cat);
-        var dishes = byCat[cat].map(function (m) {
-          var desc = m.description || '';
-          return '<div class="dish-row" data-menu-id="' + escapeHtml(m.id) + '"' +
-            ' data-o-name="' + escapeHtml(m.name) + '"' +
-            ' data-o-cat="' + c + '"' +
-            ' data-o-price="' + m.price_naira + '"' +
-            ' data-o-desc="' + escapeHtml(desc) + '"' +
-            ' data-o-avail="' + (m.available ? 'true' : 'false') + '"' +
-            ' data-sel-avail="' + (m.available ? 'true' : 'false') + '">' +
-            '<div class="dish-fields">' +
-              '<input type="text" class="f-name" maxlength="60" value="' + escapeHtml(m.name) + '" aria-label="Dish name">' +
-              '<input type="text" class="f-cat" maxlength="40" value="' + c + '" aria-label="Heading">' +
-              '<input type="number" class="f-price" min="0" max="1000000" step="50" inputmode="numeric" value="' + m.price_naira + '" aria-label="Price">' +
-              '<input type="text" class="f-desc f-desc-wrap" maxlength="200" value="' + escapeHtml(desc) + '" aria-label="Description">' +
-            '</div>' +
-            '<div class="dish-foot">' +
-              '<div class="segments" role="group" aria-label="Availability">' +
-                '<button type="button" class="seg' + (m.available ? ' is-on' : '') + '" data-avail="true">Available</button>' +
-                '<button type="button" class="seg' + (!m.available ? ' is-on' : '') + '" data-avail="false">Unavailable</button>' +
+        var rows = byCat[cat].map(function (d) {
+          var isSaveable = changed(d);
+          var thumb = d.image
+            ? '<img class="thumb" src="' + escapeHtml(thumbSrc(d.image)) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
+            : '<div class="thumb"></div>';
+
+          return '<div class="item-row dish-row" data-menu-id="' + escapeHtml(d.id) + '">' +
+            '<div class="dish-top">' + thumb +
+              '<div class="dish-fields">' +
+                '<input type="text" class="f-name" maxlength="60" value="' + escapeHtml(d.name) + '" aria-label="Dish name">' +
+                '<input type="text" class="f-cat" maxlength="40" value="' + escapeHtml(d.category) + '" aria-label="Heading">' +
+                '<input type="number" class="f-price" min="0" max="1000000" step="50" inputmode="numeric" value="' + d.price + '" aria-label="Price">' +
+                '<input type="text" class="f-desc" maxlength="200" value="' + escapeHtml(d.desc) + '" aria-label="Description">' +
               '</div>' +
+            '</div>' +
+            '<div class="status-label">Type</div>' + pillRow('type', TYPES, d.type, false) +
+            (d.type === 'food'
+              ? '<div class="status-label">Meal time</div>' + pillRow('meal', MEALS, d.meal, true)
+              : '') +
+            '<div class="status-label">Diet</div>' + pillRow('diet', DIETS, d.diet, true) +
+            '<div class="status-label">Availability</div>' +
+            pillRow('avail', [['true', 'Available'], ['false', 'Unavailable']], String(d.avail), false) +
+            '<div class="dish-foot">' +
+              '<label class="file-btn">Change photo<input type="file" class="f-photo" accept="image/jpeg,image/png,image/webp"></label>' +
               '<div class="row-actions">' +
-                '<button type="button" class="saved" data-save="dish" disabled>Saved ✓</button>' +
-                '<button type="button" class="danger" data-remove-dish="' + escapeHtml(m.id) + '">Remove</button>' +
+                '<button type="button" class="' + (isSaveable ? 'primary' : 'saved') + '" data-save="dish" data-id="' + escapeHtml(d.id) + '"' +
+                  (isSaveable ? '' : ' disabled') + '>' + (isSaveable ? 'Save' : 'Saved ✓') + '</button>' +
+                '<button type="button" class="danger" data-remove-dish="' + escapeHtml(d.id) + '">Remove</button>' +
               '</div>' +
             '</div>' +
           '</div>';
@@ -432,66 +512,96 @@
               '<button type="button" data-rename-group="' + c + '">Rename heading</button>' +
               '<button type="button" class="danger" data-remove-group="' + c + '">Remove heading</button>' +
             '</div>' +
-          '</div>' +
-          dishes +
+          '</div>' + rows +
         '</div>';
       }).join('');
+
+      renderAddForm();
     }
 
-    // Compares a dish row with what is stored and updates its Save button
-    function syncDish(row) {
-      var name = row.querySelector('.f-name').value.trim();
-      var cat = row.querySelector('.f-cat').value.trim();
-      var price = parseInt(row.querySelector('.f-price').value, 10);
-      var desc = row.querySelector('.f-desc').value.trim();
-      var avail = row.getAttribute('data-sel-avail');
-
-      var changed =
-        name !== row.getAttribute('data-o-name') ||
-        cat !== row.getAttribute('data-o-cat') ||
-        String(price) !== row.getAttribute('data-o-price') ||
-        desc !== row.getAttribute('data-o-desc') ||
-        avail !== row.getAttribute('data-o-avail');
-
-      row.querySelectorAll('[data-avail]').forEach(function (seg) {
-        var on = seg.getAttribute('data-avail') === avail;
-        seg.classList.toggle('is-on', on);
-        seg.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-
-      var btn = row.querySelector('button[data-save="dish"]');
-      btn.disabled = !changed;
-      btn.classList.toggle('saved', !changed);
-      btn.classList.toggle('primary', changed);
-      btn.textContent = changed ? 'Save' : 'Saved ✓';
+    function renderAddForm() {
+      $('add-type').innerHTML = pillRow('a-type', TYPES, addState.type, false);
+      $('add-meal').innerHTML = pillRow('a-meal', MEALS, addState.meal, true);
+      $('add-meal-wrap').classList.toggle('hidden', addState.type !== 'food');
+      $('add-diet').innerHTML = pillRow('a-diet', DIETS, addState.diet, true);
     }
 
+    /* ---------- Menu: interactions ---------- */
+
+    // Typing updates the state and the Save button, without re-rendering the list
     $('menu-list').addEventListener('input', function (event) {
       var row = event.target.closest('.dish-row');
-      if (row) syncDish(row);
+      if (!row) return;
+      var d = dishes[row.getAttribute('data-menu-id')];
+      if (!d) return;
+
+      d.name = row.querySelector('.f-name').value.trim();
+      d.category = row.querySelector('.f-cat').value.trim();
+      d.price = parseInt(row.querySelector('.f-price').value, 10);
+      d.desc = row.querySelector('.f-desc').value.trim();
+
+      var btn = row.querySelector('button[data-save="dish"]');
+      var dirty = changed(d);
+      btn.disabled = !dirty;
+      btn.classList.toggle('primary', dirty);
+      btn.classList.toggle('saved', !dirty);
+      btn.textContent = dirty ? 'Save' : 'Saved ✓';
+    });
+
+    // Photo change: uploads right away and updates that dish
+    $('menu-list').addEventListener('change', function (event) {
+      if (!event.target.classList.contains('f-photo')) return;
+      var file = event.target.files[0];
+      if (!file) return;
+
+      var problem = validateImage(file);
+      if (problem) {
+        event.target.value = '';
+        say(problem);
+        return;
+      }
+
+      var id = event.target.closest('.dish-row').getAttribute('data-menu-id');
+      say('Uploading photo...', true);
+
+      uploadPhoto(file, 'dish-' + id)
+        .then(function (url) {
+          return client.from('menu_items')
+            .update({ image_file: url, updated_at: new Date().toISOString() })
+            .eq('id', id);
+        })
+        .then(function (res) {
+          if (res.error) throw res.error;
+          say('Photo updated.', true);
+          loadMenu();
+        })
+        .catch(function (err) {
+          say('Could not upload the photo: ' + (err.message || err));
+        });
     });
 
     $('menu-list').addEventListener('click', function (event) {
-      var avail = event.target.closest('[data-avail]');
-      if (avail) {
-        var availRow = avail.closest('.dish-row');
-        availRow.setAttribute('data-sel-avail', avail.getAttribute('data-avail'));
-        syncDish(availRow);
+      var pill = event.target.closest('.seg[data-group]');
+      if (pill) {
+        var row = pill.closest('.dish-row');
+        var d = dishes[row.getAttribute('data-menu-id')];
+        applyPill(d, pill.getAttribute('data-group'), pill.getAttribute('data-val'));
+        renderMenu();
         return;
       }
 
       var saveBtn = event.target.closest('button[data-save="dish"]');
       if (saveBtn) {
         if (saveBtn.disabled) return;
-        var row = saveBtn.closest('.dish-row');
-        var name = row.querySelector('.f-name').value.trim();
-        var cat = row.querySelector('.f-cat').value.trim();
-        var price = parseInt(row.querySelector('.f-price').value, 10);
-        var desc = row.querySelector('.f-desc').value.trim();
+        var saveRow = saveBtn.closest('.dish-row');
+        var sd = dishes[saveRow.getAttribute('data-menu-id')];
 
-        if (name.length < 2) { say('Please enter the dish name.'); return; }
-        if (cat.length < 2) { say('Please enter the heading for this dish.'); return; }
-        if (isNaN(price) || price < 0 || price > 1000000) { say('Please enter a valid price.'); return; }
+        if (sd.name.length < 2) { say('Please enter the dish name.'); return; }
+        if (sd.category.length < 2) { say('Please enter the heading for this dish.'); return; }
+        if (isNaN(sd.price) || sd.price < 0 || sd.price > 1000000) { say('Please enter a valid price.'); return; }
+
+        var mealTimes = sd.type === 'food' ? (sd.meal.length ? sd.meal : ['all_day']) : [];
+        var diet = sd.diet.length ? sd.diet : ['normal'];
 
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving...';
@@ -499,14 +609,17 @@
         // Only these columns can be changed. The database blocks anything else.
         client.from('menu_items')
           .update({
-            name: name,
-            category: cat,
-            price_naira: price,
-            description: desc || null,
-            available: row.getAttribute('data-sel-avail') === 'true',
+            name: sd.name,
+            category: sd.category,
+            price_naira: sd.price,
+            description: sd.desc || null,
+            available: sd.avail,
+            dish_type: sd.type,
+            meal_times: mealTimes,
+            diet: diet,
             updated_at: new Date().toISOString()
           })
-          .eq('id', row.getAttribute('data-menu-id'))
+          .eq('id', sd.id)
           .then(function (res) {
             if (res.error) {
               saveBtn.disabled = false;
@@ -544,7 +657,6 @@
         if (newCat.length < 2) { say('Please enter a heading name.'); return; }
         if (newCat === oldCat) { say('The heading name is unchanged.'); return; }
 
-        // Moves every dish under this heading to the new name
         client.from('menu_items')
           .update({ category: newCat, updated_at: new Date().toISOString() })
           .eq('category', oldCat)
@@ -578,29 +690,53 @@
       }
     });
 
-    // Adds a dish. A new heading is created by typing a heading that does not exist yet.
+    // Add form pills
+    $('add-box').addEventListener('click', function (event) {
+      var pill = event.target.closest('.seg[data-group]');
+      if (!pill) return;
+      var group = pill.getAttribute('data-group').replace('a-', '');
+      applyPill(addState, group, pill.getAttribute('data-val'));
+      renderAddForm();
+    });
+
+    // Adds a dish. Typing a heading that does not exist yet creates it.
     $('add-dish-btn').addEventListener('click', function () {
       var name = $('new-name').value.trim();
       var category = $('new-category').value.trim();
       var price = parseInt($('new-price').value, 10);
       var desc = $('new-desc').value.trim();
+      var photo = $('new-photo').files[0];
 
       if (name.length < 2) { say('Please enter the dish name.'); return; }
       if (category.length < 2) { say('Please enter a heading, such as Main dishes or Soups.'); return; }
       if (isNaN(price) || price < 0 || price > 1000000) { say('Please enter a valid price.'); return; }
+      if (photo) {
+        var problem = validateImage(photo);
+        if (problem) { say(problem); return; }
+      }
 
+      var mealTimes = addState.type === 'food' ? (addState.meal.length ? addState.meal : ['all_day']) : [];
+      var diet = addState.diet.length ? addState.diet : ['normal'];
       var btn = this;
       btn.disabled = true;
       btn.textContent = 'Adding...';
 
-      client.from('menu_items')
-        .insert({
-          name: name,
-          category: category,
-          price_naira: price,
-          description: desc || null,
-          available: true,
-          sort_order: menuCount + 1
+      var photoStep = photo ? uploadPhoto(photo, 'new') : Promise.resolve('');
+
+      photoStep
+        .then(function (url) {
+          return client.from('menu_items').insert({
+            name: name,
+            category: category,
+            price_naira: price,
+            description: desc || null,
+            image_file: url || null,
+            available: true,
+            dish_type: addState.type,
+            meal_times: mealTimes,
+            diet: diet,
+            sort_order: Object.keys(dishes).length + 1
+          });
         })
         .then(function (res) {
           btn.disabled = false;
@@ -613,12 +749,47 @@
           $('new-category').value = '';
           $('new-price').value = '';
           $('new-desc').value = '';
+          $('new-photo').value = '';
+          addState = { type: 'food', meal: ['all_day'], diet: ['normal'] };
           say('Dish added.', true);
           loadMenu();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Add dish';
+          say('Could not add the dish: ' + (err.message || err));
         });
     });
 
     /* ---------- Orders (all active staff) ---------- */
+
+    function segmentsHtml(options, current) {
+      return '<div class="segments" role="group" aria-label="Status">' +
+        options.map(function (o) {
+          var on = o[0] === current;
+          return '<button type="button" class="seg' + (on ? ' is-on' : '') + '" data-status="' + o[0] + '" aria-pressed="' + on + '">' +
+            o[1] + '</button>';
+        }).join('') +
+        '</div>';
+    }
+
+    function syncRow(row) {
+      var selected = row.getAttribute('data-selected');
+      var stored = row.getAttribute('data-current');
+      var unchanged = selected === stored;
+
+      row.querySelectorAll('.seg').forEach(function (seg) {
+        var on = seg.getAttribute('data-status') === selected;
+        seg.classList.toggle('is-on', on);
+        seg.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+
+      var btn = row.querySelector('button[data-save]');
+      btn.disabled = unchanged;
+      btn.classList.toggle('saved', unchanged);
+      btn.classList.toggle('primary', !unchanged);
+      btn.textContent = unchanged ? 'Saved ✓' : 'Save';
+    }
 
     function loadOrders() {
       client.from('orders')
@@ -902,6 +1073,8 @@
           $('role-title').textContent = row.role === 'super_admin' ? 'Super Admin' : 'Staff';
           $('loading').classList.add('hidden');
           $('app').classList.remove('hidden');
+
+          renderAddForm();
 
           if (row.role === 'super_admin') {
             $('staff-section').classList.remove('hidden');

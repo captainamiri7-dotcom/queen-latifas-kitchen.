@@ -83,16 +83,23 @@
       <p class="field-error" id="res-error" role="alert"></p>
 
       <button class="checkout-submit" type="submit">Send reservation on WhatsApp</button>
+      <button class="cancel-btn" type="button" id="cancel-btn">Cancel a reservation</button>
     </form>
 
     <p class="checkout-note reserve-note">Reservations are recommended for weekends and groups of six or more.</p>
   </section>
 
   <script>
+    // Same public values as js/main.js. Never put the secret key here.
+    var SUPABASE_URL = 'PASTE_PROJECT_URL_HERE';
+    var SUPABASE_KEY = 'PASTE_PUBLISHABLE_KEY_HERE';
+    var WHATSAPP_NUMBER = '2348035853531';
+
     (function () {
       var guestsHidden = document.getElementById('res-guests');
       var exactWrap = document.getElementById('exact-wrap');
       var exactInput = document.getElementById('res-guests-exact');
+      var errorLine = document.getElementById('res-error');
 
       function markPill(group, pill, on) {
         group.querySelectorAll('.pill').forEach(function (p) {
@@ -104,18 +111,14 @@
 
       function showExact(show) {
         exactWrap.classList.toggle('hidden', !show);
-        if (!show) {
-          exactInput.value = '';
-        }
+        if (!show) exactInput.value = '';
       }
 
-      // Exact guest count: only whole numbers from 11 to 500 are accepted
       exactInput.addEventListener('input', function () {
         var n = parseInt(exactInput.value, 10);
         guestsHidden.value = (n >= 11 && n <= 500) ? String(n) : '';
       });
 
-      // Time and guest pills. Tapping the selected pill clears it.
       document.querySelectorAll('.pill-group').forEach(function (group) {
         var target = document.getElementById(group.getAttribute('data-pick'));
         var isGuests = target === guestsHidden;
@@ -149,9 +152,61 @@
             target.value = value;
           }
 
-          if (isGuests) {
-            showExact(false);
-          }
+          if (isGuests) showExact(false);
+        });
+      });
+
+      // Cancellation request: saved as a request for staff to act on, then WhatsApp opens
+      document.getElementById('cancel-btn').addEventListener('click', function () {
+        var date = document.getElementById('res-date').value;
+        var time = document.getElementById('res-time').value;
+        var guests = guestsHidden.value;
+        var name = document.getElementById('res-name').value.trim();
+        var phone = document.getElementById('res-phone').value.trim();
+        var digits = phone.replace(/[\s\-+()]/g, '');
+
+        if (!date) { errorLine.textContent = 'Please choose the date of the reservation you want to cancel.'; return; }
+        if (!time) { errorLine.textContent = 'Please choose the time of that reservation.'; return; }
+        if (!guests) { errorLine.textContent = 'Please choose the number of guests for that reservation.'; return; }
+        if (name.length < 2) { errorLine.textContent = 'Please enter the name the booking was made under.'; return; }
+        if (!/^\d{10,15}$/.test(digits)) { errorLine.textContent = 'Please enter the phone number used for the booking.'; return; }
+
+        errorLine.textContent = '';
+        var btn = this;
+        btn.disabled = true;
+        btn.textContent = 'Sending request...';
+
+        fetch(SUPABASE_URL + '/rest/v1/reservations', {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: 'Bearer ' + SUPABASE_KEY,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal'
+          },
+          body: JSON.stringify({
+            reservation_date: date,
+            reservation_time: time,
+            guests: guests,
+            customer_name: name,
+            customer_phone: phone,
+            notes: 'CANCELLATION REQUEST',
+            status: 'cancel_requested'
+          })
+        }).then(function (res) {
+          if (!res.ok) throw new Error('save failed');
+          var parts = date.split('-');
+          var text = "Hi Queen Lateefa's Kitchen! Please cancel my reservation.\n\n" +
+            'Date: ' + parts[2] + '/' + parts[1] + '/' + parts[0] + '\n' +
+            'Time: ' + time + '\n' +
+            'Number of guests: ' + guests + '\n' +
+            'Name: ' + name + '\n' +
+            'Phone: ' + phone;
+          window.location.href = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(text);
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = 'Cancel a reservation';
+          errorLine.textContent = 'Could not send your cancellation request. Please check your connection and try again.';
         });
       });
     })();

@@ -203,6 +203,17 @@
     return null;
   }
 
+  function findTag(el, tagName) {
+    var node = el;
+    while (node && node.nodeType === 1) {
+      if (node.tagName === tagName) {
+        return node;
+      }
+      node = node.parentNode;
+    }
+    return null;
+  }
+
   function pageName() {
     return document.body.getAttribute('data-page') || 'home';
   }
@@ -242,13 +253,51 @@
     return TEMPLATES.general;
   }
 
+  // The order message. If the cart has items, they are listed for the customer.
+  function orderMessage() {
+    var cart = loadCart();
+
+    if (!cart.length) {
+      return TEMPLATES.order;
+    }
+
+    var totals = cartTotals(cart);
+    var lines = [
+      "Hi Queen Lateefa's Kitchen! I'd like to place an order.",
+      '',
+      'Order item(s):'
+    ];
+
+    for (var i = 0; i < cart.length; i++) {
+      lines.push(
+        cart[i].qty + ' x ' + cart[i].name + ' (' + formatNaira(cart[i].price * cart[i].qty) + ')'
+      );
+    }
+
+    lines.push('Total: ' + formatNaira(totals.total));
+    lines.push('');
+    lines.push('Pickup/Delivery location:');
+    lines.push('Name:');
+
+    return lines.join('\n');
+  }
+
+  // Keeps the "Order on WhatsApp" links up to date with the current cart
+  function refreshOrderLinks() {
+    var links = document.querySelectorAll('a[data-wa-order]');
+    for (var i = 0; i < links.length; i++) {
+      links[i].setAttribute('href', whatsappUrl(orderMessage()));
+    }
+  }
+
   // Rewrites every WhatsApp link on the page with its pre-filled message
   function upgradeWhatsAppLinks() {
     var links = document.querySelectorAll('a[href*="wa.me/"]');
 
     for (var i = 0; i < links.length; i++) {
       var link = links[i];
-      link.setAttribute('href', whatsappUrl(templateFor(link.textContent)));
+      var message = link.hasAttribute('data-wa-order') ? orderMessage() : templateFor(link.textContent);
+      link.setAttribute('href', whatsappUrl(message));
 
       if (!isAndroid()) {
         link.setAttribute('target', '_blank');
@@ -256,6 +305,14 @@
       } else {
         link.removeAttribute('target');
       }
+    }
+  }
+
+  // Refreshes the order link on tap, so the latest cart is always sent
+  function handleOrderLinkClick(event) {
+    var link = findTag(event.target, 'A');
+    if (link && link.hasAttribute('data-wa-order')) {
+      link.setAttribute('href', whatsappUrl(orderMessage()));
     }
   }
 
@@ -585,6 +642,8 @@
         cartList.appendChild(buildCartRow(cart[i], i));
       }
     }
+
+    refreshOrderLinks();
   }
 
   // One click listener handles every Add button and every quantity button
@@ -616,6 +675,7 @@
 
   function initCart() {
     document.addEventListener('click', handleDocumentClick);
+    document.addEventListener('click', handleOrderLinkClick);
 
     if (cartOpenButton) {
       cartOpenButton.addEventListener('click', function () {
@@ -859,7 +919,7 @@
   }
 
   // Order message in the same layout as the pre-filled templates
-  function buildOrderMessage(items, total, values, reference) {
+  function buildPaidOrderMessage(items, total, values, reference) {
     var itemCount = 0;
     var lines = [
       "Hi Queen Lateefa's Kitchen! I've paid for an order from your website.",
@@ -887,7 +947,7 @@
     return lines.join('\n');
   }
 
-  // Button the customer taps to send the order to the restaurant on WhatsApp.
+  // Button the customer taps to send the paid order to the restaurant on WhatsApp.
   // A tap is used rather than an automatic open, because phone browsers block pop-ups.
   function showWhatsAppLink(message) {
     removeWhatsAppLink();
@@ -924,7 +984,7 @@
     var firstName = values.name.split(' ')[0];
     setStatus('Thank you, ' + firstName + '. Payment received. Reference: ' + reference);
 
-    showWhatsAppLink(buildOrderMessage(items, total, values, reference));
+    showWhatsAppLink(buildPaidOrderMessage(items, total, values, reference));
   }
 
   function startPayment(values) {

@@ -440,6 +440,8 @@
 
     if (which === 'checkout') {
       prepareCheckout();
+      // Load Paystack in the background so payment opens without waiting
+      loadPaystack(function () {});
     }
 
     el.classList.add('is-open');
@@ -1071,6 +1073,9 @@
         }
       });
 
+      // Hand over to Paystack's own window, so the overlay steps aside
+      setPaying(false);
+      setStatus('');
       handler.openIframe();
     });
   }

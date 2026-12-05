@@ -1824,3 +1824,52 @@ html.no-intro .button {
     filter: blur(0);
   }
 }
+/* ===== Cart motion ===== */
+.cart-item {
+  animation: cart-item-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cart-item:nth-child(2) { animation-delay: 0.06s; }
+.cart-item:nth-child(3) { animation-delay: 0.12s; }
+.cart-item:nth-child(4) { animation-delay: 0.18s; }
+
+.qty span,
+#cart-count,
+#cart-total,
+#cart-sheet-total,
+#checkout-total {
+  display: inline-block;
+  animation: qty-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cart-item-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes qty-pop {
+  from {
+    transform: scale(1.25);
+    color: var(--accent);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-item,
+  .qty span,
+  #cart-count,
+  #cart-total,
+  #cart-sheet-total,
+  #checkout-total {
+    animation: none !important;
+  }
+}

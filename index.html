@@ -278,7 +278,7 @@
         var slides = track.children;
         for (var i = 0; i < slides.length; i++) {
           var d = Math.min(Math.abs(i * STEP - pos) / STEP, 1);
-          slides[i].style.filter = d > 0.02 ? 'blur(' + (d * 2.5).toFixed(2) + 'px)' : 'none';
+                    slides[i].style.filter = d > 0.02 ? 'blur(' + (d * 1.4).toFixed(2) + 'px)' : 'none';
           var img = slides[i].querySelector('.slide-img');
           if (img) {
             img.style.transform = 'translate3d(' + (d * 6).toFixed(2) + '%, 0, 0) scale(1.12)';

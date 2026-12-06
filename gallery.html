@@ -18,16 +18,253 @@
 </head>
 <body data-page="gallery">
   <section class="gallery page-top" id="gallery">
-    <h2>Gallery</h2>
-    <div class="gallery-grid">
-      <img src="images/featured-dish.jpg" alt="Featured dish">
-      <img src="images/interior-1.jpg" alt="Restaurant interior">
-      <img src="images/interior-2.jpg" alt="Restaurant interior">
-      <img src="images/about-restaurant.jpg" alt="The restaurant">
-      <img src="images/dessert-1.jpg" alt="Dessert">
-      <img src="images/drink-1.jpg" alt="Drink">
+    <div class="section-head">
+      <h2>Gallery</h2>
+      <p>Our food, our interior and our moments. Tap a photo to view it full screen.</p>
     </div>
+
+    <div class="gallery-tools">
+      <div class="chip-track" id="gallery-tabs" role="group" aria-label="Gallery categories"></div>
+    </div>
+
+    <p class="muted-line" id="gallery-status">Loading the gallery...</p>
+    <div class="gallery-grid" id="gallery-grid"></div>
   </section>
+
+  <!-- Full-screen viewer -->
+  <div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Photo viewer">
+    <button class="lb-close" id="lb-close" type="button" aria-label="Close">&times;</button>
+    <button class="lb-nav lb-prev" id="lb-prev" type="button" aria-label="Previous photo">&larr;</button>
+    <button class="lb-nav lb-next" id="lb-next" type="button" aria-label="Next photo">&rarr;</button>
+    <figure class="lb-stage" id="lb-stage">
+      <img id="lb-img" alt="">
+      <figcaption id="lb-cap"></figcaption>
+      <p class="lb-count" id="lb-count"></p>
+    </figure>
+  </div>
+
+  <script>
+    // Same public values as js/main.js. Never put the secret key here.
+    var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
+
+    var photos = [];        // every visible photo
+    var shown = [];         // photos in the selected category
+    var activeCat = 'all';
+    var lbIndex = 0;
+    var touchX = null;
+
+    var tabsEl = document.getElementById('gallery-tabs');
+    var gridEl = document.getElementById('gallery-grid');
+    var statusEl = document.getElementById('gallery-status');
+    var lb = document.getElementById('lightbox');
+    var lbStage = document.getElementById('lb-stage');
+    var lbImg = document.getElementById('lb-img');
+    var lbCap = document.getElementById('lb-cap');
+    var lbCount = document.getElementById('lb-count');
+    var lbPrev = document.getElementById('lb-prev');
+    var lbNext = document.getElementById('lb-next');
+    var lbClose = document.getElementById('lb-close');
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function photoSrc(file) {
+      if (!file) return '';
+      return /^https?:\/\//.test(file) ? file : 'images/' + file;
+    }
+
+    function captionOf(p) {
+      return p.caption || p.category;
+    }
+
+    // Moves the sliding highlight under the selected category tab
+    function moveIndicator() {
+      var chip = tabsEl.querySelector('.chip.is-on');
+      var indicator = tabsEl.querySelector('.chip-indicator');
+      if (!chip || !indicator) return;
+      indicator.style.width = chip.offsetWidth + 'px';
+      indicator.style.transform = 'translateX(' + chip.offsetLeft + 'px)';
+    }
+
+    // Categories in the order their first photo appears, so new categories add tabs automatically
+    function categories() {
+      var cats = [];
+      photos.forEach(function (p) {
+        if (cats.indexOf(p.category) === -1) cats.push(p.category);
+      });
+      return cats;
+    }
+
+    function renderTabs() {
+      if (activeCat !== 'all' && categories().indexOf(activeCat) === -1) {
+        activeCat = 'all';
+      }
+
+      tabsEl.style.display = photos.length ? '' : 'none';
+
+      var html = '<span class="chip-indicator" aria-hidden="true"></span>';
+      html += '<button type="button" class="chip' + (activeCat === 'all' ? ' is-on' : '') + '" data-value="all">All</button>';
+      categories().forEach(function (c) {
+        html += '<button type="button" class="chip' + (activeCat === c ? ' is-on' : '') +
+          '" data-value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</button>';
+      });
+      tabsEl.innerHTML = html;
+      moveIndicator();
+    }
+
+    function renderGrid() {
+      shown = activeCat === 'all'
+        ? photos
+        : photos.filter(function (p) { return p.category === activeCat; });
+
+      if (!photos.length) {
+        statusEl.textContent = 'Our gallery is being updated. Please check back soon.';
+        gridEl.innerHTML = '';
+        return;
+      }
+
+      if (!shown.length) {
+        statusEl.textContent = 'No photos in this category yet.';
+        gridEl.innerHTML = '';
+        return;
+      }
+
+      statusEl.textContent = '';
+      gridEl.innerHTML = shown.map(function (p, i) {
+        var label = escapeHtml(captionOf(p));
+        return '<button type="button" class="gallery-item" data-index="' + i + '" aria-label="View photo: ' + label + '">' +
+          '<img src="' + escapeHtml(photoSrc(p.image)) + '" alt="' + label + '" loading="lazy" ' +
+          'onerror="this.style.display=\'none\'">' +
+        '</button>';
+      }).join('');
+    }
+
+    /* ---------- Full-screen viewer ---------- */
+
+    function isOpen() {
+      return lb.classList.contains('is-open');
+    }
+
+    function showLightbox(i) {
+      var n = shown.length;
+      if (!n) return;
+
+      lbIndex = (i + n) % n;
+      var p = shown[lbIndex];
+
+      lbImg.src = photoSrc(p.image);
+      lbImg.alt = captionOf(p);
+      lbCap.textContent = p.caption || '';
+      lbCount.textContent = (lbIndex + 1) + ' / ' + n;
+
+      lbPrev.disabled = n < 2;
+      lbNext.disabled = n < 2;
+    }
+
+    function openLightbox(i) {
+      showLightbox(i);
+      lb.classList.add('is-open');
+      lb.setAttribute('aria-hidden', 'false');
+      document.documentElement.classList.add('lb-open');
+      lbClose.focus();
+    }
+
+    function closeLightbox() {
+      lb.classList.remove('is-open');
+      lb.setAttribute('aria-hidden', 'true');
+      document.documentElement.classList.remove('lb-open');
+    }
+
+    /* ---------- Events ---------- */
+
+    // Category tabs
+    tabsEl.addEventListener('click', function (event) {
+      var chip = event.target.closest('.chip');
+      if (!chip) return;
+
+      activeCat = chip.getAttribute('data-value');
+      tabsEl.querySelectorAll('.chip').forEach(function (c) {
+        c.classList.toggle('is-on', c === chip);
+      });
+
+      moveIndicator();
+      renderGrid();
+    });
+
+    // Opening a photo
+    gridEl.addEventListener('click', function (event) {
+      var item = event.target.closest('.gallery-item');
+      if (!item) return;
+      openLightbox(parseInt(item.getAttribute('data-index'), 10));
+    });
+
+    // Close: the button, the dark background, or Escape
+    lbClose.addEventListener('click', closeLightbox);
+
+    lb.addEventListener('click', function (event) {
+      if (event.target === lb || event.target === lbStage) {
+        closeLightbox();
+      }
+    });
+
+    lbPrev.addEventListener('click', function () {
+      showLightbox(lbIndex - 1);
+    });
+
+    lbNext.addEventListener('click', function () {
+      showLightbox(lbIndex + 1);
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (!isOpen()) return;
+
+      if (event.key === 'Escape') closeLightbox();
+      if (event.key === 'ArrowLeft') showLightbox(lbIndex - 1);
+      if (event.key === 'ArrowRight') showLightbox(lbIndex + 1);
+    });
+
+    // Swipe left or right on phones
+    lb.addEventListener('touchstart', function (event) {
+      touchX = event.touches[0].clientX;
+    }, { passive: true });
+
+    lb.addEventListener('touchend', function (event) {
+      if (touchX === null) return;
+      var dx = event.changedTouches[0].clientX - touchX;
+      touchX = null;
+      if (Math.abs(dx) > 40) {
+        showLightbox(dx < 0 ? lbIndex + 1 : lbIndex - 1);
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', moveIndicator);
+
+    /* ---------- Load visible photos from the database ---------- */
+
+    fetch(SUPABASE_URL + '/rest/v1/gallery_photos?select=category,caption,image_file,sort_order&visible=eq.true&order=sort_order.asc', {
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('gallery failed');
+        return res.json();
+      })
+      .then(function (data) {
+        photos = (data || [])
+          .filter(function (p) { return p.image_file; })
+          .map(function (p) {
+            return { category: p.category, caption: p.caption || '', image: p.image_file };
+          });
+        renderTabs();
+        renderGrid();
+      })
+      .catch(function () {
+        statusEl.textContent = 'We could not load the gallery right now. Please refresh the page.';
+      });
+  </script>
 
   <script src="js/main.js" defer></script>
 </body>

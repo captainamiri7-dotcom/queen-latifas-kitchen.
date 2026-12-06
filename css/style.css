@@ -2412,3 +2412,35 @@ html.no-intro .button {
   bottom: 0.7rem;
   right: 1.25rem;
 }
+/* ===== Smaller banners ===== */
+.home > .hero-slider {
+  height: 240px !important;
+}
+
+@media (min-width: 768px) {
+  .home > .hero-slider {
+    height: 300px !important;
+  }
+}
+
+.hero-slider .slider-track .slide {
+  border-radius: 14px;
+}
+
+.hero-slider .slide-title {
+  font-size: 1.1rem;
+}
+
+.hero-slider .slide-body {
+  font-size: 0.8rem;
+}
+
+.hero-slider .slide-text {
+  padding: 1.6rem 0.9rem 0.9rem;
+}
+
+.hero-slider .slide-btn {
+  margin-top: 0.45rem;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8rem;
+}

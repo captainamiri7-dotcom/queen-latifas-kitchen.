@@ -2335,3 +2335,31 @@ html.no-intro .button {
 .home .button:first-of-type {
   margin-top: 1.5rem;
 }
+/* ===== Sliding banners: horizontal movement, looping ===== */
+.hero-slider .slide {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+.hero-slider .slider-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  will-change: transform;
+}
+
+.hero-slider .slider-track .slide {
+  position: relative;
+  inset: auto;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-slider .slide-img {
+  transform: none;
+  transition: none;
+}

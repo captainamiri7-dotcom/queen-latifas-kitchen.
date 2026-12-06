@@ -2454,3 +2454,83 @@ html.no-intro .button {
 .hero-slider .slider-track .slide {
   will-change: filter;
 }
+/* ===== Step 3: navigation highlight and staggered More sheet ===== */
+
+/* Sliding highlight: one pill that sits under the current page's tab */
+.bottom-nav {
+  position: fixed;
+}
+
+.bottom-nav::before {
+  content: "";
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: calc(0.5rem + var(--tab-i, 0) * ((100% - 2rem) / 5 + 0.25rem));
+  width: calc((100% - 2rem) / 5);
+  border-radius: 14px;
+  background-color: var(--accent);
+  box-shadow: 0 6px 16px var(--accent-glow);
+  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Each page sets which tab it belongs to (0 = Home ... 3 = About) */
+body[data-page="home"] .bottom-nav { --tab-i: 0; }
+body[data-page="menu"] .bottom-nav { --tab-i: 1; }
+body[data-page="gallery"] .bottom-nav { --tab-i: 2; }
+body[data-page="about"] .bottom-nav { --tab-i: 3; }
+
+/* Hide the highlight when a sheet is open (More has no tab) or on pages with no tab */
+body:has(.sheet.is-open) .bottom-nav::before,
+body[data-page="reservations"] .bottom-nav::before {
+  opacity: 0;
+}
+
+/* Tabs sit above the highlight; the active tab no longer paints its own background */
+.tab {
+  position: relative;
+  z-index: 1;
+}
+
+.tab.is-active {
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--on-accent);
+}
+
+/* More sheet: links and labels glide in one after another when it opens */
+@keyframes sheet-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sheet.is-open .sheet-links a,
+.sheet.is-open .sheet-label,
+.sheet.is-open .theme-options {
+  animation: sheet-item-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sheet.is-open .sheet-links a:nth-child(1) { animation-delay: 0.08s; }
+.sheet.is-open .sheet-links a:nth-child(2) { animation-delay: 0.14s; }
+.sheet.is-open .sheet-links a:nth-child(3) { animation-delay: 0.2s; }
+.sheet.is-open .sheet-label { animation-delay: 0.26s; }
+.sheet.is-open .theme-options { animation-delay: 0.32s; }
+
+/* Reduced motion: no sliding, no staggering */
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav::before,
+  .sheet.is-open .sheet-links a,
+  .sheet.is-open .sheet-label,
+  .sheet.is-open .theme-options {
+    transition: none !important;
+    animation: none !important;
+  }
+}

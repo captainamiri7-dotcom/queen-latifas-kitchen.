@@ -192,8 +192,8 @@
       // Same public values as js/main.js. Never put the secret key here.
       var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
       var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
-      var HOLD = 3500;     // time each banner stays still, in milliseconds
-      var MOVE = 800;      // time taken to slide to the next banner
+      var HOLD = 2200;     // time each banner stays still, in milliseconds
+      var MOVE = 900;      // time taken to slide to the next banner
 
       var box = document.getElementById('hero-slider');
       var dots = box.querySelector('.slider-dots');
@@ -203,6 +203,9 @@
       var timer = null;
       var touchStartX = null;
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Each banner takes 78% of the width plus a 3% gap, so one step moves 81%
+      var STEP = 81;
 
       // Blocks javascript: links from the database
       function safeLink(url) {
@@ -258,7 +261,7 @@
         track.style.transition = animate
           ? 'transform ' + MOVE + 'ms cubic-bezier(0.65, 0, 0.35, 1)'
           : 'none';
-        track.style.transform = 'translate3d(' + (-i * 100) + '%, 0, 0)';
+        track.style.transform = 'translate3d(' + (-i * STEP) + '%, 0, 0)';
       }
 
       function markDots() {
@@ -389,7 +392,7 @@
         schedule();
       });
 
-      // Only live banners come back: visible and within their dates
+      // Every banner marked Visible in the dashboard comes back
       fetch(SUPABASE_URL + '/rest/v1/banners?select=title,body,image_file,button_label,button_link,sort_order&order=sort_order.asc', {
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
       })

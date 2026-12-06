@@ -186,21 +186,21 @@
     </dl>
   </section>
 
-  <!-- Banner slider: sliding loop of live banners from the database -->
+  <!-- Banner slider: continuous auto-scrolling loop of live banners from the database -->
   <script>
     (function () {
       // Same public values as js/main.js. Never put the secret key here.
       var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
       var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
-      var HOLD = 2200;     // time each banner stays still, in milliseconds
-      var MOVE = 900;      // time taken to slide to the next banner
+      var SPEED = 0.06;    // percent of the track moved per frame (raise for faster)
+      var SNAP = 900;      // time for a swipe or dot to slide to the chosen banner, in milliseconds
 
       var box = document.getElementById('hero-slider');
       var dots = box.querySelector('.slider-dots');
       var track = null;
       var count = 1;       // number of real banners
-      var index = 0;       // position on the track (count = the copy of the first)
-      var timer = null;
+      var pos = 0;         // current position of the track, in percent
+      var rafId = null;
       var touchStartX = null;
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -256,49 +256,49 @@
         return slide;
       }
 
-      // Moves the track. animate = true slides smoothly; false jumps instantly.
-      function setPosition(i, animate) {
-        track.style.transition = animate
-          ? 'transform ' + MOVE + 'ms cubic-bezier(0.65, 0, 0.35, 1)'
-          : 'none';
-        track.style.transform = 'translate3d(' + (-i * STEP) + '%, 0, 0)';
+      // The loop point is when the copy of the first banner lines up with the start
+      function loopAt() {
+        return (count - 1) * STEP;
+      }
+
+      function applyPosition() {
+        track.style.transform = 'translate3d(' + (-pos) + '%, 0, 0)';
+      }
+
+      // Continuous drift: the track moves a little every frame, like auto-scrolling
+      function drift() {
+        pos += SPEED;
+        if (pos >= loopAt()) pos = 0;
+        track.style.transition = 'none';
+        applyPosition();
+        markDots();
+        rafId = requestAnimationFrame(drift);
+      }
+
+      // Slides smoothly to a chosen banner, then drifting carries on from there
+      function snapTo(i) {
+        cancelAnimationFrame(rafId);
+        pos = i * STEP;
+        track.style.transition = 'transform ' + SNAP + 'ms cubic-bezier(0.65, 0, 0.35, 1)';
+        applyPosition();
+        markDots();
+        window.setTimeout(schedule, SNAP);
       }
 
       function markDots() {
         var buttons = dots.querySelectorAll('.slider-dot');
-        var current = index % count;
+        if (!buttons.length) return;
+        var current = Math.round(pos / STEP) % count;
         for (var k = 0; k < buttons.length; k++) {
           buttons[k].setAttribute('aria-current', k === current ? 'true' : 'false');
         }
       }
 
-      function go(i) {
-        index = i;
-        setPosition(index, true);
-        markDots();
-      }
-
-      function next() {
-        if (count < 2) return;
-        go(index + 1);
-      }
-
-      function prev() {
-        if (count < 2) return;
-        if (index === 0) {
-          // Jump to the copy at the end without animating, then slide back
-          setPosition(count, false);
-          void track.offsetWidth;
-          index = count;
-        }
-        go(index - 1);
-      }
-
-      // Restarts the steady rhythm after any change
+      // Starts or restarts the continuous drift
       function schedule() {
-        clearInterval(timer);
-        if (reduceMotion || count < 2 || document.hidden) return;
-        timer = setInterval(next, HOLD + MOVE);
+        cancelAnimationFrame(rafId);
+        if (reduceMotion || count < 2 || document.hidden || !track) return;
+        rafId = requestAnimationFrame(drift);
       }
 
       function buildDots() {
@@ -342,34 +342,24 @@
         box.insertBefore(track, dots);
 
         count = slides.length;
-        index = 0;
-        setPosition(0, false);
+        pos = 0;
+        track.style.transition = 'none';
+        applyPosition();
         buildDots();
         markDots();
-
-        // When the copy of the first banner has been reached, jump back to the real first
-        track.addEventListener('transitionend', function (event) {
-          if (event.target !== track) return;
-          if (index === count) {
-            setPosition(0, false);
-            index = 0;
-            markDots();
-          }
-        });
-
         schedule();
       }
 
       // Stop when the tab is hidden, and carry on when it returns
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
-          clearInterval(timer);
+          cancelAnimationFrame(rafId);
         } else {
           schedule();
         }
       });
 
-      // Swipe left or right on phones
+      // Swipe left or right on phones: jump to the next or previous banner
       box.addEventListener('touchstart', function (event) {
         touchStartX = event.touches[0].clientX;
       }, { passive: true });
@@ -379,17 +369,19 @@
         var dx = event.changedTouches[0].clientX - touchStartX;
         touchStartX = null;
         if (Math.abs(dx) > 40) {
-          if (dx < 0) next(); else prev();
-          schedule();
+          var current = Math.round(pos / STEP);
+          var target = dx < 0 ? current + 1 : current - 1;
+          if (target < 0) target = count - 1;
+          if (target >= count) target = 0;
+          snapTo(target);
         }
       }, { passive: true });
 
-      // Dot buttons
+      // Dot buttons: jump to that banner, then drift on
       dots.addEventListener('click', function (event) {
         var dot = event.target.closest('.slider-dot');
         if (!dot || !track) return;
-        go(parseInt(dot.getAttribute('data-index'), 10));
-        schedule();
+        snapTo(parseInt(dot.getAttribute('data-index'), 10));
       });
 
       // Every banner marked Visible in the dashboard comes back

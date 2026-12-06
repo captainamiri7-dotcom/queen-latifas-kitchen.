@@ -393,8 +393,39 @@
     }
   }
 
+  // Tab order on the bottom bar: Home 0, Menu 1, Gallery 2, About 3
+  var TAB_INDEX = { home: 0, menu: 1, gallery: 2, about: 3 };
+  var TAB_KEY = 'qlk-last-tab';
+
   function initNavigation() {
-    setActiveTab(pageName());
+    var page = pageName();
+    setActiveTab(page);
+
+    var nav = document.querySelector('.bottom-nav');
+    if (!nav) {
+      return;
+    }
+
+    // Pages without a tab (such as Reservations) leave the stored position alone
+    if (!TAB_INDEX.hasOwnProperty(page)) {
+      return;
+    }
+
+    var current = TAB_INDEX[page];
+    var previous = parseInt(readSession(TAB_KEY), 10);
+
+    // Remember this page for the next one, so the highlight can glide from here
+    writeSession(TAB_KEY, String(current));
+
+    if (isNaN(previous) || previous === current || previous < 0 || previous > 3) {
+      return;
+    }
+
+    // Start the highlight at the previous tab, force the browser to draw it,
+    // then move it to the current tab so the CSS transition glides across
+    nav.style.setProperty('--tab-i', String(previous));
+    void nav.offsetWidth;
+    nav.style.setProperty('--tab-i', String(current));
   }
 
   /* ---------- Sheets: More, Cart and Checkout ---------- */

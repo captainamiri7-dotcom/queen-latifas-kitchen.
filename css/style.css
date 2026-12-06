@@ -2444,3 +2444,13 @@ html.no-intro .button {
   padding: 0.35rem 0.85rem;
   font-size: 0.8rem;
 }
+/* ===== Banner depth: parallax photo, soft blur while drifting ===== */
+.hero-slider .slide-img {
+  transition: none;
+  will-change: transform;
+  transform: scale(1.12);
+}
+
+.hero-slider .slider-track .slide {
+  will-change: filter;
+}

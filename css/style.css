@@ -2190,3 +2190,38 @@ html.no-intro .button {
     transition: none !important;
   }
                               }
+/* ===== Faster page transitions between tabs ===== */
+@view-transition {
+  navigation: auto;
+}
+
+/* Outgoing page: a quick fade */
+::view-transition-old(root) {
+  animation: 0.18s ease-in both vt-fast-out;
+}
+
+/* Incoming page: a short fade with a small rise, no blur */
+::view-transition-new(root) {
+  animation: 0.28s ease-out both vt-fast-in;
+}
+
+@keyframes vt-fast-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-fast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Reduced motion: switch pages instantly */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

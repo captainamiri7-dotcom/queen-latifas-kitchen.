@@ -37,8 +37,12 @@
     <h1>Hello, Welcome to Queen Lateefa's Kitchen</h1>
     <p class="tagline">A refined taste of excellence!</p>
 
-    <div class="hero">
-      <img src="images/hero-food.jpg" alt="A plated fine-dining dish">
+    <!-- Banner slider. Live banners from the dashboard replace the first photo. -->
+    <div class="hero-slider" id="hero-slider" aria-roledescription="carousel" aria-label="Highlights">
+      <div class="slide is-on">
+        <img class="slide-img" src="images/hero-food.jpg" alt="A plated fine-dining dish">
+      </div>
+      <div class="slider-dots" hidden></div>
     </div>
 
     <a class="button" id="order-online" href="menu.html">Order Online</a>
@@ -181,6 +185,175 @@
       </div>
     </dl>
   </section>
+
+  <!-- Banner slider: loads live banners from the database -->
+  <script>
+    (function () {
+      // Same public values as js/main.js. Never put the secret key here.
+      var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
+      var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
+      var SECONDS = 5500;
+
+      var box = document.getElementById('hero-slider');
+      var dots = box.querySelector('.slider-dots');
+      var slides = Array.prototype.slice.call(box.querySelectorAll('.slide'));
+      var current = 0;
+      var timer = null;
+      var hovering = false;
+      var touchStartX = null;
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Blocks javascript: links from the database
+      function safeLink(url) {
+        var u = String(url || '').trim();
+        if (!u || /^javascript:/i.test(u)) return '';
+        return u;
+      }
+
+      function buildSlide(b) {
+        var slide = document.createElement('div');
+        slide.className = 'slide';
+
+        if (b.image_file) {
+          var img = document.createElement('img');
+          img.className = 'slide-img';
+          img.src = b.image_file;
+          img.alt = '';
+          slide.appendChild(img);
+        } else {
+          slide.classList.add('slide-plain');
+        }
+
+        var text = document.createElement('div');
+        text.className = 'slide-text';
+
+        var title = document.createElement('p');
+        title.className = 'slide-title';
+        title.textContent = b.title || '';
+        text.appendChild(title);
+
+        if (b.body) {
+          var body = document.createElement('p');
+          body.className = 'slide-body';
+          body.textContent = b.body;
+          text.appendChild(body);
+        }
+
+        var link = safeLink(b.button_link);
+        if (b.button_label && link) {
+          var a = document.createElement('a');
+          a.className = 'slide-btn';
+          a.href = link;
+          a.textContent = b.button_label;
+          text.appendChild(a);
+        }
+
+        slide.appendChild(text);
+        return slide;
+      }
+
+      function show(i) {
+        if (!slides.length) return;
+        slides[current].classList.remove('is-on');
+        current = (i + slides.length) % slides.length;
+        slides[current].classList.add('is-on');
+
+        var buttons = dots.querySelectorAll('.slider-dot');
+        for (var k = 0; k < buttons.length; k++) {
+          buttons[k].setAttribute('aria-current', k === current ? 'true' : 'false');
+        }
+      }
+
+      function startTimer() {
+        window.clearInterval(timer);
+        if (reduceMotion || slides.length < 2) return;
+
+        timer = window.setInterval(function () {
+          if (!hovering && !document.hidden) show(current + 1);
+        }, SECONDS);
+      }
+
+      function buildDots() {
+        dots.innerHTML = '';
+        if (slides.length < 2) {
+          dots.hidden = true;
+          return;
+        }
+
+        for (var i = 0; i < slides.length; i++) {
+          var dot = document.createElement('button');
+          dot.type = 'button';
+          dot.className = 'slider-dot';
+          dot.setAttribute('aria-label', 'Show slide ' + (i + 1));
+          dot.setAttribute('data-index', String(i));
+          dots.appendChild(dot);
+        }
+        dots.hidden = false;
+      }
+
+      function showBanners(list) {
+        if (!list.length) return;
+
+        // Replace the static photo with the live banners
+        for (var i = 0; i < slides.length; i++) {
+          box.removeChild(slides[i]);
+        }
+
+        slides = list.map(buildSlide);
+        for (var j = 0; j < slides.length; j++) {
+          box.insertBefore(slides[j], dots);
+        }
+
+        current = 0;
+        slides[0].classList.add('is-on');
+        buildDots();
+        show(0);
+        startTimer();
+      }
+
+      // Pause when the finger or mouse is over the slider
+      box.addEventListener('mouseenter', function () { hovering = true; });
+      box.addEventListener('mouseleave', function () { hovering = false; });
+
+      // Swipe left or right on phones
+      box.addEventListener('touchstart', function (event) {
+        touchStartX = event.touches[0].clientX;
+      }, { passive: true });
+
+      box.addEventListener('touchend', function (event) {
+        if (touchStartX === null || slides.length < 2) return;
+        var dx = event.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) > 40) {
+          show(dx < 0 ? current + 1 : current - 1);
+          startTimer();
+        }
+      }, { passive: true });
+
+      // Dot buttons
+      dots.addEventListener('click', function (event) {
+        var dot = event.target.closest('.slider-dot');
+        if (!dot) return;
+        show(parseInt(dot.getAttribute('data-index'), 10));
+        startTimer();
+      });
+
+      // Only live banners come back: visible and within their dates
+      fetch(SUPABASE_URL + '/rest/v1/banners?select=title,body,image_file,button_label,button_link,sort_order&order=sort_order.asc', {
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('banners failed');
+          return res.json();
+        })
+        .then(function (data) {
+          showBanners(Array.isArray(data) ? data : []);
+        })
+        .catch(function () {
+          // Keep the original photo if the banners cannot load
+        });
+    })();
+  </script>
 
   <!-- Floating cart bar, bottom navigation, cart, checkout and More sheet are added by js/main.js -->
   <script src="js/main.js" defer></script>

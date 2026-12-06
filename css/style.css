@@ -2881,4 +2881,79 @@ html.lb-open {
 #gallery .muted-line,
 #gallery #gallery-grid {
   order: 3;
+}/* ===== Gallery: final layout, tab highlight, heading order and photo grid ===== */
+
+/* Stack the gallery section so the tabs come first, then the heading, then the photos */
+#gallery {
+  display: flex;
+  flex-direction: column;
+}
+
+#gallery .gallery-tools {
+  order: 1;
+}
+
+#gallery .section-head {
+  order: 2;
+  margin-top: 2rem;
+}
+
+#gallery .muted-line,
+#gallery #gallery-grid {
+  order: 3;
+}
+
+/* Category tabs with a sliding highlight */
+.gallery-tools .chip-track {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.gallery-tools .chip-track .chip {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  transition: color 0.35s ease, border-color 0.35s ease;
+}
+
+.gallery-tools .chip-track .chip.is-on {
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.gallery-tools .chip-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--accent);
+  box-shadow: 0 6px 16px var(--accent-glow);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Photo grid: two columns on phones, three on wider screens */
+#gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+#gallery-grid .gallery-item {
+  min-width: 0;
+}
+
+#gallery-grid .gallery-item:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  #gallery-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }

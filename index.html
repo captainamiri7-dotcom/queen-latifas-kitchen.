@@ -50,41 +50,13 @@
     <a class="button button-secondary" id="reserve" href="reservations.html">Reserve a Table</a>
   </section>
 
-  <section class="home-section specials" id="specials">
+  <section class="home-section specials" id="specials" hidden>
     <div class="section-head">
       <span class="specials-tag">Today only</span>
       <h2>Today's Specials</h2>
       <p>Chef's selections, available while they last.</p>
     </div>
-    <div class="dish-grid">
-      <article class="dish" data-name="Chef's Pepper Soup" data-price="2800">
-        <img src="images/dish-2.jpg" alt="Chef's pepper soup">
-        <h3>Chef's Pepper Soup</h3>
-        <p>A warming bowl with fresh peppers and herbs.</p>
-        <div class="dish-foot">
-          <span class="price">₦2,800</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Smoked Grilled Fish" data-price="7500">
-        <img src="images/dish-4.jpg" alt="Smoked grilled fish">
-        <h3>Smoked Grilled Fish</h3>
-        <p>Charred over open flame with a smoky finish.</p>
-        <div class="dish-foot">
-          <span class="price">₦7,500</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-      <article class="dish" data-name="Mango Sorbet" data-price="1800">
-        <img src="images/dessert-1.jpg" alt="Mango sorbet">
-        <h3>Mango Sorbet</h3>
-        <p>Light, chilled and finished with fresh mint.</p>
-        <div class="dish-foot">
-          <span class="price">₦1,800</span>
-          <button class="add-btn" type="button">Add</button>
-        </div>
-      </article>
-    </div>
+    <div class="dish-grid" id="specials-grid"></div>
   </section>
 
   <section class="home-section explore" id="explore">
@@ -186,13 +158,77 @@
     </dl>
   </section>
 
-  <!-- Banner slider: seamless looping drift of live banners, with a depth effect -->
+  <!-- Today's Specials: loaded from the dashboard -->
   <script>
     (function () {
       // Same public values as js/main.js. Never put the secret key here.
       var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
       var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
-      var SPEED = 0.4;     // percent of the track moved per frame (raise for faster)
+
+      var section = document.getElementById('specials');
+      var grid = document.getElementById('specials-grid');
+
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function naira(amount) {
+        return '\u20A6' + String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      function photoSrc(file) {
+        if (!file) return '';
+        return /^https?:\/\//.test(file) ? file : 'images/' + file;
+      }
+
+      function specialCard(s) {
+        var img = s.image_file
+          ? '<img src="' + escapeHtml(photoSrc(s.image_file)) + '" alt="' + escapeHtml(s.name) + '" loading="lazy" onerror="this.remove()">'
+          : '';
+
+        return '<article class="dish" data-name="' + escapeHtml(s.name) + '" data-price="' + s.price_naira + '">' +
+          img +
+          '<h3>' + escapeHtml(s.name) + '</h3>' +
+          '<p>' + escapeHtml(s.description || '') + '</p>' +
+          '<div class="dish-foot">' +
+            '<span class="price">' + naira(s.price_naira) + '</span>' +
+            '<button class="add-btn" type="button">Add</button>' +
+          '</div>' +
+        '</article>';
+      }
+
+      fetch(SUPABASE_URL + '/rest/v1/specials?select=name,description,price_naira,image_file,sort_order&visible=eq.true&order=sort_order.asc', {
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('specials failed');
+          return res.json();
+        })
+        .then(function (data) {
+          var list = Array.isArray(data) ? data : [];
+          if (!list.length) {
+            section.hidden = true;
+            return;
+          }
+          grid.innerHTML = list.map(specialCard).join('');
+          section.hidden = false;
+        })
+        .catch(function () {
+          // If specials cannot load, hide the section rather than show out-of-date items
+          section.hidden = true;
+        });
+    })();
+  </script>
+
+  <!-- Banner slider: seamless looping drift of live banners from the database, with a depth effect -->
+  <script>
+    (function () {
+      // Same public values as js/main.js. Never put the secret key here.
+      var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
+      var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
+      var SPEED = 0.2;     // percent of the track moved per frame (raise for faster)
       var SNAP = 900;      // time for a swipe or dot to slide to the chosen banner, in milliseconds
 
       var box = document.getElementById('hero-slider');
@@ -278,7 +314,7 @@
         var slides = track.children;
         for (var i = 0; i < slides.length; i++) {
           var d = Math.min(Math.abs(i * STEP - pos) / STEP, 1);
-                    slides[i].style.filter = d > 0.02 ? 'blur(' + (d * 1.4).toFixed(2) + 'px)' : 'none';
+          slides[i].style.filter = d > 0.02 ? 'blur(' + (d * 1.4).toFixed(2) + 'px)' : 'none';
           var img = slides[i].querySelector('.slide-img');
           if (img) {
             img.style.transform = 'translate3d(' + (d * 6).toFixed(2) + '%, 0, 0) scale(1.12)';

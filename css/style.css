@@ -2363,3 +2363,52 @@ html.no-intro .button {
   transform: none;
   transition: none;
 }
+/* ===== Banner size: edge to edge, next banner peeking in ===== */
+.home > .hero-slider {
+  align-self: stretch;
+  width: auto;
+  max-width: none;
+  height: 330px !important;
+  max-height: none;
+  margin: 0 -1.5rem;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
+}
+
+@media (min-width: 768px) {
+  .home > .hero-slider {
+    height: 420px !important;
+  }
+}
+
+.hero-slider .slider-track .slide {
+  flex: 0 0 78% !important;
+  width: 78% !important;
+  height: 100%;
+  margin-right: 3%;
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  inset: auto;
+  opacity: 1;
+  visibility: visible;
+}
+
+.hero-slider .slider-track .slide:first-child {
+  margin-left: 0;
+}
+
+.hero-slider .slide-text {
+  padding: 2.5rem 1.1rem 1.1rem;
+}
+
+.hero-slider .slide-title {
+  font-size: 1.35rem;
+}
+
+.hero-slider .slider-dots {
+  top: auto;
+  bottom: 0.7rem;
+  right: 1.25rem;
+}

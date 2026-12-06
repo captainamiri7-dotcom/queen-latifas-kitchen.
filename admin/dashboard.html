@@ -109,8 +109,7 @@
     .sub-tab .n { margin-left: 0.3rem; opacity: 0.85; }
     .bulk-bar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem;
-      padding: 0.8rem 1rem; margin-bottom: 0.9rem; border: 1px dashed var(--accent);
-      border-radius: 12px; background: var(--surface-2);
+      padding: 0.8rem 1rem; margin-bottom: 0.9rem; border: 1px dashed var(--accent); border-radius: 12px; background: var(--surface-2);
     }
     .bulk-bar p { margin: 0; font-size: 0.85rem; color: var(--muted); }
     .empty { padding: 1.5rem 0; text-align: center; color: var(--muted); }
@@ -892,27 +891,52 @@
       btn.textContent = unchanged ? 'Saved ✓' : 'Save';
     }
 
-    function subTabsHtml(target, views, active) {
+    function subTabsHtml(views, active) {
       return views.map(function (v) {
-        return '<button type="button" class="sub-tab' + (v.key === active ? ' is-on' : '') +
-          '" data-view="' + v.key + '" data-target="' + target + '">' + v.label +
-          '<span class="n">' + v.count + '</span></button>';
+        return '<button type="button" class="sub-tab' + (v.key === active ? ' is-on' : '') + '" data-view="' + v.key + '">' +
+          v.label + '<span class="n">' + v.count + '</span></button>';
       }).join('');
     }
 
-    function bulkBarHtml(kind, view, count) {
+    function bulkBarHtml(view, count) {
       if (view === 'archived') {
         return '<div class="bulk-bar"><p>' + count + ' archived item(s). Restore any to move it back to the working list.</p>' +
-          '<button type="button" class="quiet" data-bulk="restore" data-kind="' + kind + '"' + (count ? '' : ' disabled') + '>Restore all</button></div>';
+          '<button type="button" class="quiet" data-bulk="restore"' + (count ? '' : ' disabled') + '>Restore all</button></div>';
       }
       return '<div class="bulk-bar"><p>Clear finished items out of this list. They move to Archived and are kept for your records.</p>' +
-        '<button type="button" class="quiet" data-bulk="archive" data-kind="' + kind + '"' + (count ? '' : ' disabled') + '>Archive all shown</button></div>';
+        '<button type="button" class="quiet" data-bulk="archive"' + (count ? '' : ' disabled') + '>Archive all shown</button></div>';
     }
 
-    // Archives or restores rows in one table. kind is "orders" or "reservations".
+    // Right-hand controls for an archived or working row.
+    // Delete permanently appears only for super admins, and only in the Archived view.
+    function rowControls(kind, id, archived) {
+      if (!archived) {
+        return '<button type="button" class="quiet" data-act="archive" data-kind="' + kind + '" data-id="' + escapeHtml(id) + '">Archive</button>';
+      }
+      var html = '<button type="button" class="quiet" data-act="restore" data-kind="' + kind + '" data-id="' + escapeHtml(id) + '">Restore</button>';
+      if (me.role === 'super_admin') {
+        html += '<button type="button" class="danger" data-act="delete" data-kind="' + kind + '" data-id="' + escapeHtml(id) + '">Delete permanently</button>';
+      }
+      return html;
+    }
+
     function setArchived(kind, ids, archive) {
       var value = archive ? new Date().toISOString() : null;
       return client.from(kind).update({ archived_at: value }).in('id', ids);
+    }
+
+    // Permanent delete: super admins only, archived rows only (enforced by the database too)
+    function deleteRecords(kind, ids, afterDone) {
+      var label = kind === 'orders' ? 'order' : 'reservation';
+      var plural = ids.length === 1 ? label : label + 's';
+      if (!window.confirm('Permanently delete ' + ids.length + ' ' + plural + '? This cannot be undone.')) return;
+      if (!window.confirm('Are you certain? The record will be removed from the database.')) return;
+
+      client.from(kind).delete().in('id', ids).then(function (res) {
+        if (res.error) { say('Could not delete: ' + res.error.message); return; }
+        say(ids.length + ' ' + plural + ' permanently deleted.', true);
+        afterDone();
+      });
     }
 
     /* ---------- Orders ---------- */
@@ -944,6 +968,12 @@
       return (o.customer_name + ' ' + o.customer_phone).toLowerCase().indexOf(q) !== -1;
     }
 
+    function ordersShown() {
+      return ordersCache.filter(function (o) {
+        return orderInView(o, ordersView) && orderMatchesSearch(o);
+      });
+    }
+
     function renderOrders() {
       var counts = {
         new: ordersCache.filter(function (o) { return orderInView(o, 'new'); }).length,
@@ -952,18 +982,15 @@
         archived: ordersCache.filter(function (o) { return orderInView(o, 'archived'); }).length
       };
 
-      $('orders-subtabs').innerHTML = subTabsHtml('orders', [
+      $('orders-subtabs').innerHTML = subTabsHtml([
         { key: 'new', label: 'New', count: counts.new },
         { key: 'active', label: 'In progress', count: counts.active },
         { key: 'done', label: 'Finished', count: counts.done },
         { key: 'archived', label: 'Archived', count: counts.archived }
       ], ordersView);
 
-      var rows = ordersCache.filter(function (o) {
-        return orderInView(o, ordersView) && orderMatchesSearch(o);
-      });
-
-      $('orders-bulk').innerHTML = bulkBarHtml('orders', ordersView, rows.length);
+      var rows = ordersShown();
+      $('orders-bulk').innerHTML = bulkBarHtml(ordersView, rows.length);
 
       if (!rows.length) {
         $('orders-list').innerHTML = '<p class="empty">' + ($('order-search').value ? 'No orders match your search.' : 'Nothing here right now.') + '</p>';
@@ -975,9 +1002,6 @@
           return '<li>' + escapeHtml(it.qty) + ' x ' + escapeHtml(it.name) + '</li>';
         }).join('');
         var paid = o.payment_status === 'paid';
-        var archiveControl = o.archived_at
-          ? '<button type="button" class="quiet" data-act="restore" data-kind="orders" data-id="' + escapeHtml(o.id) + '">Restore</button>'
-          : '<button type="button" class="quiet" data-act="archive" data-kind="orders" data-id="' + escapeHtml(o.id) + '">Archive</button>';
 
         return '<div class="item-row' + (o.archived_at ? ' is-archived' : '') + '" data-order-id="' + escapeHtml(o.id) + '" data-current="' + escapeHtml(o.status) + '" data-selected="' + escapeHtml(o.status) + '">' +
           '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira((o.total_kobo || 0) / 100) + '</div>' +
@@ -991,7 +1015,7 @@
           segmentsHtml(ORDER_STATUSES, o.status) +
           '<div class="row-actions">' +
             '<button type="button" class="saved" data-save="order" data-id="' + escapeHtml(o.id) + '" disabled>Saved ✓</button>' +
-            archiveControl +
+            rowControls('orders', o.id, !!o.archived_at) +
           '</div></div>';
       }).join('');
     }
@@ -1016,8 +1040,14 @@
 
       var act = event.target.closest('button[data-act]');
       if (act) {
-        var archive = act.getAttribute('data-act') === 'archive';
-        setArchived('orders', [act.getAttribute('data-id')], archive).then(function (res) {
+        var id = act.getAttribute('data-id');
+        var what = act.getAttribute('data-act');
+        if (what === 'delete') {
+          deleteRecords('orders', [id], loadOrders);
+          return;
+        }
+        var archive = what === 'archive';
+        setArchived('orders', [id], archive).then(function (res) {
           if (res.error) { say('Could not update the order: ' + res.error.message); return; }
           say(archive ? 'Order archived.' : 'Order restored.', true);
           loadOrders();
@@ -1028,12 +1058,12 @@
       var btn = event.target.closest('button[data-save="order"]');
       if (!btn || btn.disabled) return;
       var orderRow = btn.closest('[data-order-id]');
-      var id = btn.getAttribute('data-id');
+      var orderId = btn.getAttribute('data-id');
       var status = orderRow.getAttribute('data-selected');
       btn.disabled = true;
       btn.textContent = 'Saving...';
       // Only status and updated_at can be changed. The database blocks anything else.
-      client.from('orders').update({ status: status, updated_at: new Date().toISOString() }).eq('id', id)
+      client.from('orders').update({ status: status, updated_at: new Date().toISOString() }).eq('id', orderId)
         .then(function (res) {
           if (res.error) {
             btn.disabled = false;
@@ -1049,9 +1079,7 @@
     $('orders-bulk').addEventListener('click', function (event) {
       var b = event.target.closest('button[data-bulk]');
       if (!b) return;
-      var ids = ordersCache.filter(function (o) {
-        return orderInView(o, ordersView) && orderMatchesSearch(o);
-      }).map(function (o) { return o.id; });
+      var ids = ordersShown().map(function (o) { return o.id; });
       if (!ids.length) return;
 
       var archive = b.getAttribute('data-bulk') === 'archive';
@@ -1092,6 +1120,12 @@
       return (r.customer_name + ' ' + r.customer_phone).toLowerCase().indexOf(q) !== -1;
     }
 
+    function resShown() {
+      return reservationsCache.filter(function (r) {
+        return resInView(r, resView) && resMatchesSearch(r);
+      });
+    }
+
     function renderReservations() {
       var counts = {
         new: reservationsCache.filter(function (r) { return resInView(r, 'new'); }).length,
@@ -1099,17 +1133,14 @@
         archived: reservationsCache.filter(function (r) { return resInView(r, 'archived'); }).length
       };
 
-      $('res-subtabs').innerHTML = subTabsHtml('res', [
+      $('res-subtabs').innerHTML = subTabsHtml([
         { key: 'new', label: 'New', count: counts.new },
         { key: 'done', label: 'Settled', count: counts.done },
         { key: 'archived', label: 'Archived', count: counts.archived }
       ], resView);
 
-      var rows = reservationsCache.filter(function (r) {
-        return resInView(r, resView) && resMatchesSearch(r);
-      });
-
-      $('res-bulk').innerHTML = bulkBarHtml('reservations', resView, rows.length);
+      var rows = resShown();
+      $('res-bulk').innerHTML = bulkBarHtml(resView, rows.length);
 
       if (!rows.length) {
         $('reservations-list').innerHTML = '<p class="empty">' + ($('res-search').value ? 'No reservations match your search.' : 'Nothing here right now.') + '</p>';
@@ -1118,9 +1149,6 @@
 
       $('reservations-list').innerHTML = rows.map(function (r) {
         var label = capitalise(r.status.replace('_', ' '));
-        var archiveControl = r.archived_at
-          ? '<button type="button" class="quiet" data-act="restore" data-kind="reservations" data-id="' + escapeHtml(r.id) + '">Restore</button>'
-          : '<button type="button" class="quiet" data-act="archive" data-kind="reservations" data-id="' + escapeHtml(r.id) + '">Archive</button>';
 
         return '<div class="item-row' + (r.archived_at ? ' is-archived' : '') + '" data-reservation-id="' + escapeHtml(r.id) + '" data-current="' + escapeHtml(r.status) + '" data-selected="' + escapeHtml(r.status) + '">' +
           '<div class="who">' + escapeHtml(r.customer_name) + ' · ' + escapeHtml(r.guests) + ' guest(s)</div>' +
@@ -1132,7 +1160,7 @@
           segmentsHtml(RESERVATION_STATUSES, r.status) +
           '<div class="row-actions">' +
             '<button type="button" class="saved" data-save="reservation" data-id="' + escapeHtml(r.id) + '" disabled>Saved ✓</button>' +
-            archiveControl +
+            rowControls('reservations', r.id, !!r.archived_at) +
           '</div></div>';
       }).join('');
     }
@@ -1157,8 +1185,14 @@
 
       var act = event.target.closest('button[data-act]');
       if (act) {
-        var archive = act.getAttribute('data-act') === 'archive';
-        setArchived('reservations', [act.getAttribute('data-id')], archive).then(function (res) {
+        var id = act.getAttribute('data-id');
+        var what = act.getAttribute('data-act');
+        if (what === 'delete') {
+          deleteRecords('reservations', [id], loadReservations);
+          return;
+        }
+        var archive = what === 'archive';
+        setArchived('reservations', [id], archive).then(function (res) {
           if (res.error) { say('Could not update the reservation: ' + res.error.message); return; }
           say(archive ? 'Reservation archived.' : 'Reservation restored.', true);
           loadReservations();
@@ -1169,12 +1203,12 @@
       var btn = event.target.closest('button[data-save="reservation"]');
       if (!btn || btn.disabled) return;
       var resRow = btn.closest('[data-reservation-id]');
-      var id = btn.getAttribute('data-id');
+      var resId = btn.getAttribute('data-id');
       var status = resRow.getAttribute('data-selected');
       btn.disabled = true;
       btn.textContent = 'Saving...';
       // Only status and updated_at can be changed. The database blocks anything else.
-      client.from('reservations').update({ status: status, updated_at: new Date().toISOString() }).eq('id', id)
+      client.from('reservations').update({ status: status, updated_at: new Date().toISOString() }).eq('id', resId)
         .then(function (res) {
           if (res.error) {
             btn.disabled = false;
@@ -1190,9 +1224,7 @@
     $('res-bulk').addEventListener('click', function (event) {
       var b = event.target.closest('button[data-bulk]');
       if (!b) return;
-      var ids = reservationsCache.filter(function (r) {
-        return resInView(r, resView) && resMatchesSearch(r);
-      }).map(function (r) { return r.id; });
+      var ids = resShown().map(function (r) { return r.id; });
       if (!ids.length) return;
 
       var archive = b.getAttribute('data-bulk') === 'archive';
@@ -1351,4 +1383,4 @@
     });
   </script>
 </body>
-  </html>
+</html>

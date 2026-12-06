@@ -37,14 +37,12 @@
       content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
       background: linear-gradient(90deg, transparent, var(--brand-accent), transparent);
     }
-    .brand-logo { width: 74px; height: auto; display: block; margin: 0 auto 0.2rem; animation: fade-in 1.2s ease both; }
+    .brand-logo { width: 74px; height: auto; display: block; margin: 0 auto 0.2rem; }
     .brand-script {
       font-family: 'Pinyon Script', 'Cormorant Garamond', cursive;
-      font-size: clamp(1.6rem, 6vw, 2.3rem); line-height: 1.2; color: var(--brand-accent);
-      animation: fade-in 2s ease 0.3s both; margin: 0;
+      font-size: clamp(1.6rem, 6vw, 2.3rem); line-height: 1.2; color: var(--brand-accent); margin: 0;
     }
     .brand-sub { font-size: 0.7rem; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255,255,255,0.7); margin: 0.1rem 0 0; }
-    @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
     .topbar {
       position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between;
@@ -125,6 +123,7 @@
       border-radius: 999px; font-size: 0.72rem; color: var(--accent); letter-spacing: 0.03em;
     }
     .tag.off { border-color: var(--border); color: var(--muted); }
+    .tag.ok { border-color: var(--ok); color: var(--ok); }
     .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
     .lines { font-size: 0.9rem; color: var(--muted); margin: 0; padding-left: 1.1rem; }
     .status-label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-top: 0.25rem; }
@@ -142,6 +141,7 @@
     .group-head input { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.15rem; font-weight: 600; }
     .dish-top { display: grid; grid-template-columns: 72px 1fr; gap: 0.75rem; align-items: start; }
     .thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); background: var(--border); }
+    .thumb-wide { width: 100%; height: 150px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); background: var(--border); }
     .dish-fields { display: grid; gap: 0.4rem; grid-template-columns: 1fr; min-width: 0; }
     .photo-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
     .file-btn {
@@ -149,9 +149,11 @@
       border-radius: 10px; color: var(--accent); font-size: 0.82rem; cursor: pointer;
     }
     .file-btn:hover { background: var(--surface); }
+    .file-btn input { display: none; }
     .dish-foot { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; margin-top: 0.5rem; }
     .add-box { padding: 1.1rem; border: 1px dashed var(--accent); border-radius: 14px; display: grid; gap: 0.65rem; background: var(--surface-2); }
     .preview-img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); }
+    .field-label { font-size: 0.75rem; color: var(--muted); margin-bottom: -0.3rem; }
 
     .message { min-height: 1.2rem; margin: 0.9rem auto 0; max-width: 1100px; padding: 0 1.25rem; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
@@ -162,6 +164,9 @@
       .dish-fields .f-desc { grid-column: 1 / -1; }
       .add-box { grid-template-columns: 2fr 1.3fr 1fr; }
       .add-box .wide { grid-column: 1 / -1; }
+      .banner-fields { grid-template-columns: 2fr 1fr 1fr; }
+      .banner-fields .b-body { grid-column: 1 / -1; }
+      .gallery-fields { grid-template-columns: 1fr 2fr; }
     }
   </style>
 </head>
@@ -195,9 +200,12 @@
         <button type="button" class="tab-btn is-active" data-tab="orders">Orders</button>
         <button type="button" class="tab-btn" data-tab="reservations">Reservations</button>
         <button type="button" class="tab-btn" data-tab="dishes">Dishes</button>
+        <button type="button" class="tab-btn" data-tab="banners">Banners</button>
+        <button type="button" class="tab-btn" data-tab="gallery">Gallery</button>
         <button type="button" class="tab-btn hidden" data-tab="staff" id="tab-staff">Staff</button>
       </nav>
 
+      <!-- ORDERS -->
       <section class="panel is-active" id="panel-orders">
         <div class="panel-head">
           <h2>Orders</h2>
@@ -209,6 +217,7 @@
         <div id="orders-list"></div>
       </section>
 
+      <!-- RESERVATIONS -->
       <section class="panel" id="panel-reservations">
         <div class="panel-head">
           <h2>Reservations</h2>
@@ -220,6 +229,7 @@
         <div id="reservations-list"></div>
       </section>
 
+      <!-- DISHES -->
       <section class="panel" id="panel-dishes">
         <div class="panel-head">
           <h2>Dishes</h2>
@@ -256,6 +266,78 @@
         </div>
       </section>
 
+      <!-- BANNERS -->
+      <section class="panel" id="panel-banners">
+        <div class="panel-head">
+          <h2>Banners</h2>
+          <p class="muted">Promotional banners appear on the homepage only. A banner shows when it is visible and today is within its dates.</p>
+        </div>
+
+        <div class="card">
+          <h3>Add a banner</h3>
+          <div class="add-box banner-fields" id="banner-add-box" style="margin-top:0.75rem;">
+            <input type="text" id="ban-title" maxlength="80" placeholder="Title, e.g. Weekend Special">
+            <input type="number" id="ban-sort" min="0" max="999" inputmode="numeric" placeholder="Order (0 = first)">
+            <input type="text" id="ban-button-label" maxlength="30" placeholder="Button text, e.g. Reserve now">
+            <textarea id="ban-body" class="b-body" rows="2" maxlength="200" placeholder="Short text (optional)"></textarea>
+            <input type="text" id="ban-button-link" maxlength="300" placeholder="Button link, e.g. menu.html or https://...">
+            <label class="field-label">Starts on
+              <input type="date" id="ban-starts">
+            </label>
+            <label class="field-label">Ends on
+              <input type="date" id="ban-ends">
+            </label>
+
+            <div class="wide photo-row">
+              <img id="ban-add-preview" class="preview-img hidden" alt="">
+              <label class="file-btn">Choose photo from gallery
+                <input type="file" id="ban-photo" accept="image/*">
+              </label>
+              <button type="button" id="ban-clear-photo" class="hidden">Remove photo</button>
+            </div>
+
+            <div class="wide"><div class="status-label">Visible on homepage</div><div id="ban-add-visible"></div></div>
+            <div class="wide"><button class="primary" type="button" id="ban-add-btn">Add banner</button></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:1rem;">
+          <h3>Current banners</h3>
+          <div id="banners-list"></div>
+        </div>
+      </section>
+
+      <!-- GALLERY -->
+      <section class="panel" id="panel-gallery">
+        <div class="panel-head">
+          <h2>Gallery</h2>
+          <p class="muted">Photos appear on the Gallery page, grouped by the category you type. Hidden photos stay here for later.</p>
+        </div>
+
+        <div class="card">
+          <h3>Add a photo</h3>
+          <div class="add-box gallery-fields" id="gal-add-box" style="margin-top:0.75rem;">
+            <div class="wide photo-row">
+              <img id="gal-add-preview" class="preview-img hidden" alt="">
+              <label class="file-btn">Choose photo from gallery
+                <input type="file" id="gal-photo" accept="image/*">
+              </label>
+            </div>
+            <input type="text" id="gal-category" maxlength="40" list="gallery-categories" placeholder="Category, e.g. Food or Interior">
+            <input type="text" id="gal-caption" maxlength="120" placeholder="Caption (optional)">
+            <datalist id="gallery-categories"></datalist>
+            <div class="wide"><div class="status-label">Visible on the Gallery page</div><div id="gal-add-visible"></div></div>
+            <div class="wide"><button class="primary" type="button" id="gal-add-btn">Add photo</button></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:1rem;">
+          <h3>Current photos</h3>
+          <div id="gallery-list"></div>
+        </div>
+      </section>
+
+      <!-- STAFF -->
       <section class="panel" id="panel-staff">
         <div class="panel-head">
           <h2>Staff</h2>
@@ -287,6 +369,7 @@
     var TYPES = [['food', 'Food'], ['dessert', 'Dessert'], ['drink', 'Drink']];
     var MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['all_day', 'All day']];
     var DIETS = [['normal', 'Normal'], ['diabetic_friendly', 'Diabetic-friendly']];
+    var VIS = [['true', 'Visible'], ['false', 'Hidden']];
     var ORDER_STATUSES = [
       ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['preparing', 'Preparing'],
       ['ready', 'Ready'], ['dispatched', 'Dispatched'], ['completed', 'Completed'], ['cancelled', 'Cancelled']
@@ -306,6 +389,17 @@
     var pendingPhotos = {};
     var addState = { type: 'food', meal: ['all_day'], diet: ['normal'] };
     var addPhoto = null;
+
+    var banners = {};
+    var bannerPending = {};
+    var banAddVisible = true;
+    var banAddPhoto = null;
+
+    var photos = {};
+    var photoPending = {};
+    var galAddVisible = true;
+    var galAddPhoto = null;
+
     var ordersCache = [];
     var reservationsCache = [];
     var ordersView = 'new';
@@ -327,6 +421,13 @@
 
     function capitalise(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
+    function todayIso() {
+      var d = new Date();
+      var m = d.getMonth() + 1;
+      var day = d.getDate();
+      return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+    }
+
     function say(text, ok) {
       message.textContent = text;
       message.classList.toggle('ok', !!ok);
@@ -335,7 +436,7 @@
     function pillRow(group, options, selected, multi, small) {
       return '<div class="segments" role="group">' +
         options.map(function (o) {
-          var on = multi ? selected.indexOf(o[0]) !== -1 : selected === o[0];
+          var on = multi ? selected.indexOf(o[0]) !== -1 : String(selected) === o[0];
           return '<button type="button" class="seg' + (small ? ' seg-small' : '') + (on ? ' is-on' : '') +
             '" data-group="' + group + '" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
         }).join('') + '</div>';
@@ -488,7 +589,7 @@
       loadReservations();
     });
 
-    /* ---------- Photos ---------- */
+    /* ---------- Photos (shrink on phone, then upload) ---------- */
 
     function shrinkPhoto(file) {
       return new Promise(function (resolve) {
@@ -514,14 +615,15 @@
       });
     }
 
-    function uploadPhoto(file, prefix, onProgress) {
+    // bucket is "menu-images" for dishes, "site-images" for banners and gallery
+    function uploadPhoto(file, prefix, bucket, onProgress) {
       return shrinkPhoto(file).then(function (blob) {
         return client.auth.getSession().then(function (result) {
           var token = result.data.session ? result.data.session.access_token : SUPABASE_KEY;
           var path = prefix + '-' + Date.now() + '.jpg';
           return new Promise(function (resolve, reject) {
             var xhr = new XMLHttpRequest();
-            xhr.open('POST', SUPABASE_URL + '/storage/v1/object/menu-images/' + path);
+            xhr.open('POST', SUPABASE_URL + '/storage/v1/object/' + bucket + '/' + path);
             xhr.setRequestHeader('apikey', SUPABASE_KEY);
             xhr.setRequestHeader('Authorization', 'Bearer ' + token);
             xhr.setRequestHeader('Content-Type', blob.type || 'image/jpeg');
@@ -531,7 +633,7 @@
             };
             xhr.onload = function () {
               if (xhr.status >= 200 && xhr.status < 300) {
-                resolve(SUPABASE_URL + '/storage/v1/object/public/menu-images/' + path);
+                resolve(SUPABASE_URL + '/storage/v1/object/public/' + bucket + '/' + path);
               } else {
                 reject(new Error('The photo could not be saved (code ' + xhr.status + ').'));
               }
@@ -543,6 +645,10 @@
           });
         });
       });
+    }
+
+    function validImageFile(file) {
+      return validImage(file);
     }
 
     /* ---------- Dishes ---------- */
@@ -709,7 +815,7 @@
         saveBtn.textContent = 'Saving...';
 
         var photoStep = newPhoto
-          ? uploadPhoto(newPhoto, 'dish-' + sd.id, function (pct) { say('Uploading photo: ' + pct + '%', true); })
+          ? uploadPhoto(newPhoto, 'dish-' + sd.id, 'menu-images', function (pct) { say('Uploading photo: ' + pct + '%', true); })
           : Promise.resolve(sd.image);
 
         photoStep
@@ -833,7 +939,7 @@
       btn.textContent = 'Adding...';
 
       var photoStep = addPhoto
-        ? uploadPhoto(addPhoto, 'new', function (pct) { say('Uploading photo: ' + pct + '%', true); })
+        ? uploadPhoto(addPhoto, 'new', 'menu-images', function (pct) { say('Uploading photo: ' + pct + '%', true); })
         : Promise.resolve('');
 
       photoStep
@@ -862,6 +968,513 @@
           btn.disabled = false;
           btn.textContent = 'Add dish';
           say('Could not add the dish: ' + (err.message || err));
+        });
+    });
+
+    /* ---------- Banners (all active staff) ---------- */
+
+    // Shows whether a banner is live right now, scheduled, expired or hidden
+    function bannerStatus(b) {
+      if (!b.visible) return { label: 'Hidden', cls: 'off' };
+      var today = todayIso();
+      if (b.starts && b.starts > today) return { label: 'Scheduled', cls: 'off' };
+      if (b.ends && b.ends < today) return { label: 'Expired', cls: 'off' };
+      return { label: 'Live now', cls: 'ok' };
+    }
+
+    function bannerFields(b) {
+      return [b.title, b.body, b.label, b.link, b.starts, b.ends, b.visible, b.sort, b.image];
+    }
+
+    function bannerChanged(b) {
+      return JSON.stringify(bannerFields(b)) !== b.orig || !!bannerPending[b.id];
+    }
+
+    function loadBanners() {
+      client.from('banners')
+        .select('id, title, body, image_file, button_label, button_link, starts_on, ends_on, visible, sort_order')
+        .order('sort_order', { ascending: true })
+        .then(function (res) {
+          if (res.error) { say('Could not load banners: ' + res.error.message); return; }
+          banners = {};
+          (res.data || []).forEach(function (r) {
+            var b = {
+              id: r.id, title: r.title, body: r.body || '', image: r.image_file || '',
+              label: r.button_label || '', link: r.button_link || '',
+              starts: r.starts_on || '', ends: r.ends_on || '',
+              visible: !!r.visible, sort: r.sort_order || 0
+            };
+            b.orig = JSON.stringify(bannerFields(b));
+            banners[r.id] = b;
+          });
+          renderBanners();
+        });
+    }
+
+    function renderBanners() {
+      var list = Object.keys(banners).map(function (id) { return banners[id]; });
+      if (!list.length) {
+        $('banners-list').innerHTML = '<p class="muted">No banners yet. Add one above.</p>';
+        renderBannerAddForm();
+        return;
+      }
+
+      $('banners-list').innerHTML = list.map(function (b) {
+        var dirty = bannerChanged(b);
+        var st = bannerStatus(b);
+        var thumb = b.image
+          ? '<img class="thumb-wide b-thumb" src="' + escapeHtml(b.image) + '" alt="">'
+          : '<div class="thumb-wide b-thumb"></div>';
+
+        return '<div class="item-row banner-row" data-banner-id="' + escapeHtml(b.id) + '">' +
+          thumb +
+          '<div><span class="tag ' + st.cls + '">' + st.label + '</span></div>' +
+          '<div class="dish-fields banner-fields">' +
+            '<input type="text" class="b-title" maxlength="80" value="' + escapeHtml(b.title) + '" aria-label="Title">' +
+            '<input type="number" class="b-sort" min="0" max="999" inputmode="numeric" value="' + b.sort + '" aria-label="Order">' +
+            '<input type="text" class="b-label" maxlength="30" value="' + escapeHtml(b.label) + '" placeholder="Button text" aria-label="Button text">' +
+            '<textarea class="b-body" rows="2" maxlength="200" aria-label="Short text">' + escapeHtml(b.body) + '</textarea>' +
+            '<input type="text" class="b-link" maxlength="300" value="' + escapeHtml(b.link) + '" placeholder="Button link" aria-label="Button link">' +
+            '<label class="field-label">Starts on <input type="date" class="b-starts" value="' + escapeHtml(b.starts) + '"></label>' +
+            '<label class="field-label">Ends on <input type="date" class="b-ends" value="' + escapeHtml(b.ends) + '"></label>' +
+          '</div>' +
+          '<div class="photo-row" style="margin-top:0.6rem;">' +
+            '<label class="file-btn">Change photo<input type="file" class="b-photo" accept="image/*"></label>' +
+            '<span class="muted">' + (bannerPending[b.id] ? 'New photo ready. Tap Save.' : '') + '</span>' +
+          '</div>' +
+          '<div class="status-label">Visible on homepage</div>' +
+          pillRow('b-vis', VIS, String(b.visible), false, true) +
+          '<div class="dish-foot">' +
+            '<button type="button" class="' + (dirty ? 'primary' : 'saved') + '" data-save="banner" data-id="' + escapeHtml(b.id) + '"' +
+              (dirty ? '' : ' disabled') + '>' + (dirty ? 'Save' : 'Saved ✓') + '</button>' +
+            '<button type="button" class="danger" data-remove-banner="' + escapeHtml(b.id) + '">Remove</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      renderBannerAddForm();
+    }
+
+    function renderBannerAddForm() {
+      $('ban-add-visible').innerHTML = pillRow('ban-add-vis', VIS, String(banAddVisible), false, false);
+    }
+
+    // Reads the form values for a banner, or returns a problem message
+    function checkBanner(values) {
+      if (values.title.length < 2) return 'Please enter a title for the banner.';
+      if (values.link && values.link.length > 300) return 'The button link is too long.';
+      if (values.starts && values.ends && values.ends < values.starts) return 'The end date must be after the start date.';
+      return '';
+    }
+
+    $('panel-banners').addEventListener('input', function (event) {
+      var row = event.target.closest('.banner-row');
+      if (!row) return;
+      var b = banners[row.getAttribute('data-banner-id')];
+      if (!b) return;
+      b.title = row.querySelector('.b-title').value.trim();
+      b.sort = parseInt(row.querySelector('.b-sort').value, 10) || 0;
+      b.label = row.querySelector('.b-label').value.trim();
+      b.body = row.querySelector('.b-body').value.trim();
+      b.link = row.querySelector('.b-link').value.trim();
+      b.starts = row.querySelector('.b-starts').value;
+      b.ends = row.querySelector('.b-ends').value;
+
+      var btn = row.querySelector('button[data-save="banner"]');
+      var dirty = bannerChanged(b);
+      btn.disabled = !dirty;
+      btn.classList.toggle('primary', dirty);
+      btn.classList.toggle('saved', !dirty);
+      btn.textContent = dirty ? 'Save' : 'Saved ✓';
+    });
+
+    $('panel-banners').addEventListener('change', function (event) {
+      if (!event.target.classList.contains('b-photo')) return;
+      var row = event.target.closest('.banner-row');
+      var b = banners[row.getAttribute('data-banner-id')];
+      var file = event.target.files[0];
+      if (!file || !b) return;
+      var problem = validImage(file);
+      if (problem) { event.target.value = ''; say(problem); return; }
+      bannerPending[b.id] = file;
+      renderBanners();
+    });
+
+    $('panel-banners').addEventListener('click', function (event) {
+      var vis = event.target.closest('.seg[data-group="b-vis"]');
+      if (vis) {
+        var vRow = vis.closest('.banner-row');
+        var vb = banners[vRow.getAttribute('data-banner-id')];
+        vb.visible = vis.getAttribute('data-val') === 'true';
+        renderBanners();
+        return;
+      }
+
+      var save = event.target.closest('button[data-save="banner"]');
+      if (save) {
+        if (save.disabled) return;
+        var sRow = save.closest('.banner-row');
+        var sb = banners[sRow.getAttribute('data-banner-id')];
+        var problem = checkBanner({ title: sb.title, link: sb.link, starts: sb.starts, ends: sb.ends });
+        if (problem) { say(problem); return; }
+
+        save.disabled = true;
+        save.textContent = 'Saving...';
+
+        var photoStep = bannerPending[sb.id]
+          ? uploadPhoto(bannerPending[sb.id], 'banner-' + sb.id, 'site-images', function (pct) { say('Uploading photo: ' + pct + '%', true); })
+          : Promise.resolve(sb.image);
+
+        photoStep
+          .then(function (url) {
+            return client.from('banners').update({
+              title: sb.title,
+              body: sb.body || null,
+              image_file: url || null,
+              button_label: sb.label || null,
+              button_link: sb.link || null,
+              starts_on: sb.starts || null,
+              ends_on: sb.ends || null,
+              visible: sb.visible,
+              sort_order: sb.sort,
+              updated_at: new Date().toISOString()
+            }).eq('id', sb.id);
+          })
+          .then(function (res) {
+            if (res.error) throw res.error;
+            delete bannerPending[sb.id];
+            say('Banner saved.', true);
+            loadBanners();
+          })
+          .catch(function (err) {
+            save.disabled = false;
+            save.textContent = 'Save';
+            say('Could not save the banner: ' + (err.message || err));
+          });
+        return;
+      }
+
+      var remove = event.target.closest('button[data-remove-banner]');
+      if (remove) {
+        if (!window.confirm('Remove this banner? It will disappear from the homepage.')) return;
+        client.from('banners').delete().eq('id', remove.getAttribute('data-remove-banner'))
+          .then(function (res) {
+            if (res.error) { say('Could not remove the banner: ' + res.error.message); return; }
+            say('Banner removed.', true);
+            loadBanners();
+          });
+      }
+    });
+
+    // Add-banner form
+    $('ban-photo').addEventListener('change', function () {
+      var file = this.files[0];
+      if (!file) return;
+      var problem = validImage(file);
+      if (problem) { this.value = ''; say(problem); return; }
+      banAddPhoto = file;
+      var img = $('ban-add-preview');
+      img.src = URL.createObjectURL(file);
+      img.classList.remove('hidden');
+      $('ban-clear-photo').classList.remove('hidden');
+      this.value = '';
+    });
+
+    $('ban-clear-photo').addEventListener('click', function () {
+      banAddPhoto = null;
+      $('ban-add-preview').removeAttribute('src');
+      $('ban-add-preview').classList.add('hidden');
+      this.classList.add('hidden');
+    });
+
+    $('ban-add-visible').addEventListener('click', function (event) {
+      var pill = event.target.closest('.seg');
+      if (!pill) return;
+      banAddVisible = pill.getAttribute('data-val') === 'true';
+      renderBannerAddForm();
+    });
+
+    $('ban-add-btn').addEventListener('click', function () {
+      var values = {
+        title: $('ban-title').value.trim(),
+        body: $('ban-body').value.trim(),
+        label: $('ban-button-label').value.trim(),
+        link: $('ban-button-link').value.trim(),
+        starts: $('ban-starts').value,
+        ends: $('ban-ends').value,
+        sort: parseInt($('ban-sort').value, 10) || 0
+      };
+
+      var problem = checkBanner(values);
+      if (problem) { say(problem); return; }
+
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Adding...';
+
+      var photoStep = banAddPhoto
+        ? uploadPhoto(banAddPhoto, 'banner-new', 'site-images', function (pct) { say('Uploading photo: ' + pct + '%', true); })
+        : Promise.resolve('');
+
+      photoStep
+        .then(function (url) {
+          return client.from('banners').insert({
+            title: values.title,
+            body: values.body || null,
+            image_file: url || null,
+            button_label: values.label || null,
+            button_link: values.link || null,
+            starts_on: values.starts || null,
+            ends_on: values.ends || null,
+            visible: banAddVisible,
+            sort_order: values.sort
+          });
+        })
+        .then(function (res) {
+          btn.disabled = false;
+          btn.textContent = 'Add banner';
+          if (res.error) throw res.error;
+          ['ban-title', 'ban-body', 'ban-button-label', 'ban-button-link', 'ban-starts', 'ban-ends', 'ban-sort'].forEach(function (id) {
+            $(id).value = '';
+          });
+          banAddPhoto = null;
+          $('ban-add-preview').removeAttribute('src');
+          $('ban-add-preview').classList.add('hidden');
+          $('ban-clear-photo').classList.add('hidden');
+          banAddVisible = true;
+          say('Banner added.', true);
+          loadBanners();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Add banner';
+          say('Could not add the banner: ' + (err.message || err));
+        });
+    });
+
+    /* ---------- Gallery (all active staff) ---------- */
+
+    function photoFields(p) {
+      return [p.category, p.caption, p.visible, p.sort, p.image];
+    }
+
+    function photoChanged(p) {
+      return JSON.stringify(photoFields(p)) !== p.orig || !!photoPending[p.id];
+    }
+
+    function loadGallery() {
+      client.from('gallery_photos')
+        .select('id, category, caption, image_file, visible, sort_order')
+        .order('category', { ascending: true })
+        .order('sort_order', { ascending: true })
+        .then(function (res) {
+          if (res.error) { say('Could not load the gallery: ' + res.error.message); return; }
+          photos = {};
+          (res.data || []).forEach(function (r) {
+            var p = {
+              id: r.id, category: r.category, caption: r.caption || '',
+              image: r.image_file || '', visible: !!r.visible, sort: r.sort_order || 0
+            };
+            p.orig = JSON.stringify(photoFields(p));
+            photos[r.id] = p;
+          });
+          renderGallery();
+        });
+    }
+
+    function renderGallery() {
+      var list = Object.keys(photos).map(function (id) { return photos[id]; });
+
+      // Suggest existing categories when adding a photo
+      var cats = [];
+      list.forEach(function (p) { if (cats.indexOf(p.category) === -1) cats.push(p.category); });
+      $('gallery-categories').innerHTML = cats.map(function (c) {
+        return '<option value="' + escapeHtml(c) + '"></option>';
+      }).join('');
+
+      $('gal-add-visible').innerHTML = pillRow('gal-add-vis', VIS, String(galAddVisible), false, false);
+
+      if (!list.length) {
+        $('gallery-list').innerHTML = '<p class="muted">No photos yet. Add the first one above.</p>';
+        return;
+      }
+
+      $('gallery-list').innerHTML = list.map(function (p) {
+        var dirty = photoChanged(p);
+        var thumb = p.image
+          ? '<img class="thumb-wide p-thumb" src="' + escapeHtml(p.image) + '" alt="">'
+          : '<div class="thumb-wide p-thumb"></div>';
+
+        return '<div class="item-row photo-row-item" data-photo-id="' + escapeHtml(p.id) + '">' +
+          thumb +
+          '<div class="dish-fields gallery-fields">' +
+            '<input type="text" class="p-category" maxlength="40" value="' + escapeHtml(p.category) + '" aria-label="Category">' +
+            '<input type="number" class="p-sort" min="0" max="999" inputmode="numeric" value="' + p.sort + '" aria-label="Order">' +
+            '<input type="text" class="p-caption" maxlength="120" value="' + escapeHtml(p.caption) + '" placeholder="Caption (optional)" aria-label="Caption">' +
+          '</div>' +
+          '<div class="photo-row" style="margin-top:0.6rem;">' +
+            '<label class="file-btn">Change photo<input type="file" class="p-photo" accept="image/*"></label>' +
+            '<span class="muted">' + (photoPending[p.id] ? 'New photo ready. Tap Save.' : '') + '</span>' +
+          '</div>' +
+          '<div class="status-label">Visible on the Gallery page</div>' +
+          pillRow('p-vis', VIS, String(p.visible), false, true) +
+          '<div class="dish-foot">' +
+            '<button type="button" class="' + (dirty ? 'primary' : 'saved') + '" data-save="photo" data-id="' + escapeHtml(p.id) + '"' +
+              (dirty ? '' : ' disabled') + '>' + (dirty ? 'Save' : 'Saved ✓') + '</button>' +
+            '<button type="button" class="danger" data-remove-photo="' + escapeHtml(p.id) + '">Remove</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    $('gallery-list').addEventListener('input', function (event) {
+      var row = event.target.closest('.photo-row-item');
+      if (!row) return;
+      var p = photos[row.getAttribute('data-photo-id')];
+      if (!p) return;
+      p.category = row.querySelector('.p-category').value.trim();
+      p.sort = parseInt(row.querySelector('.p-sort').value, 10) || 0;
+      p.caption = row.querySelector('.p-caption').value.trim();
+
+      var btn = row.querySelector('button[data-save="photo"]');
+      var dirty = photoChanged(p);
+      btn.disabled = !dirty;
+      btn.classList.toggle('primary', dirty);
+      btn.classList.toggle('saved', !dirty);
+      btn.textContent = dirty ? 'Save' : 'Saved ✓';
+    });
+
+    $('gallery-list').addEventListener('change', function (event) {
+      if (!event.target.classList.contains('p-photo')) return;
+      var row = event.target.closest('.photo-row-item');
+      var p = photos[row.getAttribute('data-photo-id')];
+      var file = event.target.files[0];
+      if (!file || !p) return;
+      var problem = validImage(file);
+      if (problem) { event.target.value = ''; say(problem); return; }
+      photoPending[p.id] = file;
+      renderGallery();
+    });
+
+    $('gallery-list').addEventListener('click', function (event) {
+      var vis = event.target.closest('.seg[data-group="p-vis"]');
+      if (vis) {
+        var vRow = vis.closest('.photo-row-item');
+        var vp = photos[vRow.getAttribute('data-photo-id')];
+        vp.visible = vis.getAttribute('data-val') === 'true';
+        renderGallery();
+        return;
+      }
+
+      var save = event.target.closest('button[data-save="photo"]');
+      if (save) {
+        if (save.disabled) return;
+        var sRow = save.closest('.photo-row-item');
+        var sp = photos[sRow.getAttribute('data-photo-id')];
+        if (sp.category.length < 2) { say('Please enter a category for this photo.'); return; }
+
+        save.disabled = true;
+        save.textContent = 'Saving...';
+
+        var photoStep = photoPending[sp.id]
+          ? uploadPhoto(photoPending[sp.id], 'gallery-' + sp.id, 'site-images', function (pct) { say('Uploading photo: ' + pct + '%', true); })
+          : Promise.resolve(sp.image);
+
+        photoStep
+          .then(function (url) {
+            return client.from('gallery_photos').update({
+              category: sp.category,
+              caption: sp.caption || null,
+              image_file: url || sp.image,
+              visible: sp.visible,
+              sort_order: sp.sort,
+              updated_at: new Date().toISOString()
+            }).eq('id', sp.id);
+          })
+          .then(function (res) {
+            if (res.error) throw res.error;
+            delete photoPending[sp.id];
+            say('Photo saved.', true);
+            loadGallery();
+          })
+          .catch(function (err) {
+            save.disabled = false;
+            save.textContent = 'Save';
+            say('Could not save the photo: ' + (err.message || err));
+          });
+        return;
+      }
+
+      var remove = event.target.closest('button[data-remove-photo]');
+      if (remove) {
+        if (!window.confirm('Remove this photo from the gallery?')) return;
+        client.from('gallery_photos').delete().eq('id', remove.getAttribute('data-remove-photo'))
+          .then(function (res) {
+            if (res.error) { say('Could not remove the photo: ' + res.error.message); return; }
+            say('Photo removed.', true);
+            loadGallery();
+          });
+      }
+    });
+
+    // Add-photo form
+    $('gal-photo').addEventListener('change', function () {
+      var file = this.files[0];
+      if (!file) return;
+      var problem = validImage(file);
+      if (problem) { this.value = ''; say(problem); return; }
+      galAddPhoto = file;
+      var img = $('gal-add-preview');
+      img.src = URL.createObjectURL(file);
+      img.classList.remove('hidden');
+      this.value = '';
+    });
+
+    $('gal-add-visible').addEventListener('click', function (event) {
+      var pill = event.target.closest('.seg');
+      if (!pill) return;
+      galAddVisible = pill.getAttribute('data-val') === 'true';
+      renderGallery();
+    });
+
+    $('gal-add-btn').addEventListener('click', function () {
+      var category = $('gal-category').value.trim();
+      var caption = $('gal-caption').value.trim();
+
+      if (!galAddPhoto) { say('Please choose a photo from your gallery first.'); return; }
+      if (category.length < 2) { say('Please enter a category, such as Food or Interior.'); return; }
+
+      var btn = this;
+      btn.disabled = true;
+      btn.textContent = 'Adding...';
+
+      uploadPhoto(galAddPhoto, 'gallery-new', 'site-images', function (pct) { say('Uploading photo: ' + pct + '%', true); })
+        .then(function (url) {
+          return client.from('gallery_photos').insert({
+            category: category,
+            caption: caption || null,
+            image_file: url,
+            visible: galAddVisible,
+            sort_order: Object.keys(photos).length + 1
+          });
+        })
+        .then(function (res) {
+          btn.disabled = false;
+          btn.textContent = 'Add photo';
+          if (res.error) throw res.error;
+          $('gal-category').value = '';
+          $('gal-caption').value = '';
+          galAddPhoto = null;
+          $('gal-add-preview').removeAttribute('src');
+          $('gal-add-preview').classList.add('hidden');
+          galAddVisible = true;
+          say('Photo added to the gallery.', true);
+          loadGallery();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Add photo';
+          say('Could not add the photo: ' + (err.message || err));
         });
     });
 
@@ -907,8 +1520,6 @@
         '<button type="button" class="quiet" data-bulk="archive"' + (count ? '' : ' disabled') + '>Archive all shown</button></div>';
     }
 
-    // Right-hand controls for an archived or working row.
-    // Delete permanently appears only for super admins, and only in the Archived view.
     function rowControls(kind, id, archived) {
       if (!archived) {
         return '<button type="button" class="quiet" data-act="archive" data-kind="' + kind + '" data-id="' + escapeHtml(id) + '">Archive</button>';
@@ -925,7 +1536,6 @@
       return client.from(kind).update({ archived_at: value }).in('id', ids);
     }
 
-    // Permanent delete: super admins only, archived rows only (enforced by the database too)
     function deleteRecords(kind, ids, afterDone) {
       var label = kind === 'orders' ? 'order' : 'reservation';
       var plural = ids.length === 1 ? label : label + 's';
@@ -1347,6 +1957,8 @@
           $('app').classList.remove('hidden');
 
           renderAddForm();
+          renderBannerAddForm();
+          renderGallery();
 
           if (row.role === 'super_admin') {
             $('tab-staff').classList.remove('hidden');
@@ -1354,6 +1966,8 @@
           }
 
           loadMenu();
+          loadBanners();
+          loadGallery();
           loadOrders();
           loadReservations();
           refreshAlerts();
@@ -1383,4 +1997,4 @@
     });
   </script>
 </body>
-</html>
+  </html>

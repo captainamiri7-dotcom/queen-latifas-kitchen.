@@ -2290,3 +2290,48 @@ html.no-intro .button {
 .hero-slider .slide-img {
   max-width: 100%;
 }
+/* ===== Slider fit: compact panel that stays inside the screen ===== */
+.hero-slider {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 340px !important;
+  max-height: 60vh;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+@media (min-width: 768px) {
+  .hero-slider {
+    max-width: 560px;
+    height: 380px !important;
+  }
+}
+
+.hero-slider .slide {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.hero-slider .slide-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  max-width: none;
+}
+
+.hero-slider .slide-btn {
+  white-space: nowrap;
+}
+
+/* Keep the buttons clear of the slider and the bottom bar */
+.home .button:first-of-type {
+  margin-top: 1.5rem;
+}

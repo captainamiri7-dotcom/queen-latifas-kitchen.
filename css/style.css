@@ -2161,3 +2161,30 @@ body:has(.checkout-submit[aria-busy="true"])::after {
   text-align: center;
   color: var(--muted);
 }
+/* ===== Scroll fix: lighter motion that leaves hover and scrolling alone ===== */
+body::before { display: none; }
+
+.section-head h2,
+.dish,
+.quick-card,
+.wa-btn,
+.fact,
+.timeline li,
+.dish img,
+.gallery-grid img {
+  animation-fill-mode: backwards;
+}
+
+.section-head h2,
+.dish,
+.quick-card,
+.wa-btn,
+.fact,
+.timeline li {
+  animation-name: rise-soft;
+}
+
+.dish img,
+.gallery-grid img {
+  animation-name: clip-up;
+}

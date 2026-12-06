@@ -186,13 +186,13 @@
     </dl>
   </section>
 
-  <!-- Banner slider: continuous auto-scrolling loop of live banners, with a depth effect -->
+  <!-- Banner slider: seamless looping drift of live banners, with a depth effect -->
   <script>
     (function () {
       // Same public values as js/main.js. Never put the secret key here.
       var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
       var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
-            var SPEED = 0.2;     // percent of the track moved per frame (raise for faster)
+      var SPEED = 0.2;     // percent of the track moved per frame (raise for faster)
       var SNAP = 900;      // time for a swipe or dot to slide to the chosen banner, in milliseconds
 
       var box = document.getElementById('hero-slider');
@@ -256,19 +256,16 @@
         return slide;
       }
 
-      // The loop point is when the copy of the first banner lines up with the start
-      function loopAt() {
-        return (count - 1) * STEP;
-      }
-
       function applyPosition() {
         track.style.transform = 'translate3d(' + (-pos) + '%, 0, 0)';
       }
 
-      // Continuous drift, with a depth effect: banners away from the centre blur softly
+      // Continuous drift. When the track reaches the end of the first set of banners,
+      // it wraps back by exactly one set. The second set is identical to the first,
+      // so the wrap is invisible and the loop feels continuous.
       function drift() {
         pos += SPEED;
-        if (pos >= loopAt()) pos = 0;
+        if (pos >= count * STEP) pos -= count * STEP;
         track.style.transition = 'none';
         applyPosition();
         markDots();
@@ -341,21 +338,20 @@
           box.removeChild(old[o]);
         }
 
-        // Put the banners on one row, with a copy of the first at the end for a seamless loop
         track = document.createElement('div');
         track.className = 'slider-track';
 
-        var slides = list.map(buildSlide);
-        for (var j = 0; j < slides.length; j++) {
-          track.appendChild(slides[j]);
-        }
-        if (slides.length > 1) {
-          track.appendChild(slides[0].cloneNode(true));
+        // Two full sets of banners when there are several, so the loop has no gap
+        var sets = list.length > 1 ? 2 : 1;
+        for (var s = 0; s < sets; s++) {
+          for (var j = 0; j < list.length; j++) {
+            track.appendChild(buildSlide(list[j]));
+          }
         }
 
         box.insertBefore(track, dots);
 
-        count = slides.length;
+        count = list.length;
         pos = 0;
         track.style.transition = 'none';
         applyPosition();
@@ -386,8 +382,7 @@
         if (Math.abs(dx) > 40) {
           var current = Math.round(pos / STEP);
           var target = dx < 0 ? current + 1 : current - 1;
-          if (target < 0) target = count - 1;
-          if (target >= count) target = 0;
+          target = ((target % count) + count) % count;
           snapTo(target);
         }
       }, { passive: true });

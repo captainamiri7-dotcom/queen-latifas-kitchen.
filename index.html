@@ -39,7 +39,7 @@
 
     <!-- Banner slider. Live banners from the dashboard replace the first photo. -->
     <div class="hero-slider" id="hero-slider" aria-roledescription="carousel" aria-label="Highlights">
-      <div class="slide is-on">
+      <div class="slide">
         <img class="slide-img" src="images/hero-food.jpg" alt="A plated fine-dining dish">
       </div>
       <div class="slider-dots" hidden></div>
@@ -186,20 +186,21 @@
     </dl>
   </section>
 
-  <!-- Banner slider: loads live banners from the database -->
+  <!-- Banner slider: sliding loop of live banners from the database -->
   <script>
     (function () {
       // Same public values as js/main.js. Never put the secret key here.
       var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
       var SUPABASE_KEY = 'sb_publishable_-UxrLm2GCYGuc476ojDitQ_rtirnyRc';
-      var DELAY = 5000;
+      var HOLD = 3500;     // time each banner stays still, in milliseconds
+      var MOVE = 800;      // time taken to slide to the next banner
 
       var box = document.getElementById('hero-slider');
       var dots = box.querySelector('.slider-dots');
-      var slides = Array.prototype.slice.call(box.querySelectorAll('.slide'));
-      var current = 0;
+      var track = null;
+      var count = 1;       // number of real banners
+      var index = 0;       // position on the track (count = the copy of the first)
       var timer = null;
-      var paused = false;
       var touchStartX = null;
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -252,42 +253,62 @@
         return slide;
       }
 
-      // Moves to slide i, wrapping at both ends (a loop)
-      function show(i) {
-        if (!slides.length) return;
-        slides[current].classList.remove('is-on');
-        current = (i + slides.length) % slides.length;
-        slides[current].classList.add('is-on');
+      // Moves the track. animate = true slides smoothly; false jumps instantly.
+      function setPosition(i, animate) {
+        track.style.transition = animate
+          ? 'transform ' + MOVE + 'ms cubic-bezier(0.65, 0, 0.35, 1)'
+          : 'none';
+        track.style.transform = 'translate3d(' + (-i * 100) + '%, 0, 0)';
+      }
 
+      function markDots() {
         var buttons = dots.querySelectorAll('.slider-dot');
+        var current = index % count;
         for (var k = 0; k < buttons.length; k++) {
           buttons[k].setAttribute('aria-current', k === current ? 'true' : 'false');
         }
       }
 
-      // One timer, restarted after every change, so the rhythm stays steady
-      function schedule() {
-        clearTimeout(timer);
-        if (reduceMotion || paused || document.hidden || slides.length < 2) return;
+      function go(i) {
+        index = i;
+        setPosition(index, true);
+        markDots();
+      }
 
-        timer = setTimeout(function () {
-          show(current + 1);
-          schedule();
-        }, DELAY);
+      function next() {
+        if (count < 2) return;
+        go(index + 1);
+      }
+
+      function prev() {
+        if (count < 2) return;
+        if (index === 0) {
+          // Jump to the copy at the end without animating, then slide back
+          setPosition(count, false);
+          void track.offsetWidth;
+          index = count;
+        }
+        go(index - 1);
+      }
+
+      // Restarts the steady rhythm after any change
+      function schedule() {
+        clearInterval(timer);
+        if (reduceMotion || count < 2 || document.hidden) return;
+        timer = setInterval(next, HOLD + MOVE);
       }
 
       function buildDots() {
         dots.innerHTML = '';
-        if (slides.length < 2) {
+        if (count < 2) {
           dots.hidden = true;
           return;
         }
-
-        for (var i = 0; i < slides.length; i++) {
+        for (var i = 0; i < count; i++) {
           var dot = document.createElement('button');
           dot.type = 'button';
           dot.className = 'slider-dot';
-          dot.setAttribute('aria-label', 'Show slide ' + (i + 1));
+          dot.setAttribute('aria-label', 'Show banner ' + (i + 1));
           dot.setAttribute('data-index', String(i));
           dots.appendChild(dot);
         }
@@ -297,42 +318,49 @@
       function showBanners(list) {
         if (!list.length) return;
 
-        // Replace the static photo with the live banners
-        for (var i = 0; i < slides.length; i++) {
-          box.removeChild(slides[i]);
+        // Remove the placeholder photo and any old slides
+        var old = box.querySelectorAll('.slide');
+        for (var o = 0; o < old.length; o++) {
+          box.removeChild(old[o]);
         }
 
-        slides = list.map(buildSlide);
+        // Put the banners on one row, with a copy of the first at the end for a seamless loop
+        track = document.createElement('div');
+        track.className = 'slider-track';
+
+        var slides = list.map(buildSlide);
         for (var j = 0; j < slides.length; j++) {
-          box.insertBefore(slides[j], dots);
+          track.appendChild(slides[j]);
+        }
+        if (slides.length > 1) {
+          track.appendChild(slides[0].cloneNode(true));
         }
 
-        current = 0;
+        box.insertBefore(track, dots);
+
+        count = slides.length;
+        index = 0;
+        setPosition(0, false);
         buildDots();
-        show(0);
+        markDots();
+
+        // When the copy of the first banner has been reached, jump back to the real first
+        track.addEventListener('transitionend', function (event) {
+          if (event.target !== track) return;
+          if (index === count) {
+            setPosition(0, false);
+            index = 0;
+            markDots();
+          }
+        });
+
         schedule();
       }
-
-      // Pause only for a real mouse hover. Phones send no reliable "leave" event,
-      // so touch input is ignored here and the slider keeps moving.
-      box.addEventListener('pointerenter', function (event) {
-        if (event.pointerType === 'mouse') {
-          paused = true;
-          clearTimeout(timer);
-        }
-      });
-
-      box.addEventListener('pointerleave', function (event) {
-        if (event.pointerType === 'mouse') {
-          paused = false;
-          schedule();
-        }
-      });
 
       // Stop when the tab is hidden, and carry on when it returns
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
-          clearTimeout(timer);
+          clearInterval(timer);
         } else {
           schedule();
         }
@@ -344,11 +372,11 @@
       }, { passive: true });
 
       box.addEventListener('touchend', function (event) {
-        if (touchStartX === null || slides.length < 2) return;
+        if (touchStartX === null || count < 2) return;
         var dx = event.changedTouches[0].clientX - touchStartX;
         touchStartX = null;
         if (Math.abs(dx) > 40) {
-          show(dx < 0 ? current + 1 : current - 1);
+          if (dx < 0) next(); else prev();
           schedule();
         }
       }, { passive: true });
@@ -356,8 +384,8 @@
       // Dot buttons
       dots.addEventListener('click', function (event) {
         var dot = event.target.closest('.slider-dot');
-        if (!dot) return;
-        show(parseInt(dot.getAttribute('data-index'), 10));
+        if (!dot || !track) return;
+        go(parseInt(dot.getAttribute('data-index'), 10));
         schedule();
       });
 
@@ -381,4 +409,4 @@
   <!-- Floating cart bar, bottom navigation, cart, checkout and More sheet are added by js/main.js -->
   <script src="js/main.js" defer></script>
 </body>
-</html>
+    </html>

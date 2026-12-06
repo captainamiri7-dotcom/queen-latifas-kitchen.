@@ -2188,3 +2188,233 @@ body::before { display: none; }
 .gallery-grid img {
   animation-name: clip-up;
 }
+/* ===== Motion v3: clean and futuristic. Paste at the very bottom. ===== */
+
+/* Gold progress line that grows as you scroll */
+body::before {
+  content: "";
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 1100;
+  background: linear-gradient(90deg, var(--accent), var(--brand-accent));
+  box-shadow: 0 0 12px rgba(232, 133, 60, 0.6);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+/* Splash logo: blurs into focus with a warm gold glow */
+.loader-logo {
+  opacity: 0;
+  animation: v3-logo 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+
+@keyframes v3-logo {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.9);
+    filter: blur(10px) drop-shadow(0 0 0 rgba(232, 133, 60, 0));
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0) drop-shadow(0 0 22px rgba(232, 133, 60, 0.55));
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0) drop-shadow(0 0 12px rgba(232, 133, 60, 0.35));
+  }
+}
+
+@supports (animation-timeline: view()) {
+
+  /* Progress line follows the scroll position */
+  body::before {
+    animation: v3-progress linear both;
+    animation-timeline: scroll(root);
+  }
+
+  /* Hero photo: drops in on load, then drifts slower than the page (parallax) */
+  .hero img {
+    animation: drop-settle 2s both, v3-hero-parallax linear both;
+    animation-timeline: auto, scroll(root);
+    animation-range: normal, normal;
+  }
+
+  /* Headings wipe in from the left */
+  .section-head h2 {
+    animation: v3-heading linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 30%;
+  }
+
+  .section-head h2::after {
+    animation: v3-rule linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 35%;
+  }
+
+  /* Cards rise and sharpen, one after another */
+  .dish,
+  .quick-card,
+  .wa-btn,
+  .fact {
+    animation: v3-card linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 38%;
+  }
+
+  .dish:nth-child(2),
+  .quick-card:nth-child(2),
+  .wa-btn:nth-child(2),
+  .fact:nth-child(2) {
+    animation-range: entry 6% cover 44%;
+  }
+
+  .dish:nth-child(3),
+  .quick-card:nth-child(3),
+  .wa-btn:nth-child(3),
+  .fact:nth-child(3) {
+    animation-range: entry 12% cover 50%;
+  }
+
+  /* Timeline entries slide in from the left */
+  .timeline li {
+    animation: v3-slide linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 38%;
+  }
+
+  .timeline li:nth-child(2) { animation-range: entry 8% cover 46%; }
+  .timeline li:nth-child(3) { animation-range: entry 16% cover 54%; }
+
+  /* Photos open from a framed crop into full colour */
+  .dish img,
+  .gallery-grid img {
+    animation: v3-photo linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+  }
+
+  /* Whole sections fade up gently */
+  .home-section,
+  .welcome,
+  .footer {
+    animation: v3-fade linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 30%;
+  }
+}
+
+@keyframes v3-progress {
+  to { transform: scaleX(1); }
+}
+
+@keyframes v3-hero-parallax {
+  from { translate: 0 0; }
+  to { translate: 0 -30px; }
+}
+
+@keyframes v3-heading {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    translate: -12px 0;
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    translate: 0 0;
+  }
+}
+
+@keyframes v3-rule {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes v3-card {
+  from {
+    opacity: 0;
+    translate: 0 56px;
+    scale: 0.96;
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    filter: none;
+  }
+}
+
+@keyframes v3-slide {
+  from {
+    opacity: 0;
+    translate: -28px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes v3-photo {
+  from {
+    clip-path: inset(14% 10% 14% 10% round 18px);
+    filter: brightness(1.25) saturate(0.4);
+  }
+  to {
+    clip-path: inset(0% 0% 0% 0% round 18px);
+    filter: none;
+  }
+}
+
+@keyframes v3-fade {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* Reduced motion: everything shows at once, with no movement */
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    display: none;
+  }
+
+  .loader-logo,
+  .hero img,
+  .section-head h2,
+  .section-head h2::after,
+  .dish,
+  .dish img,
+  .quick-card,
+  .wa-btn,
+  .fact,
+  .timeline li,
+  .gallery-grid img,
+  .home-section,
+  .welcome,
+  .footer {
+    animation: none !important;
+  }
+
+  .loader-logo,
+  .dish,
+  .quick-card,
+  .wa-btn,
+  .fact,
+  .timeline li,
+  .section-head h2 {
+    opacity: 1;
+  }
+}

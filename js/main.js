@@ -1264,9 +1264,10 @@
         var letter = document.createElement('span');
         letter.className = 'letter';
         letter.textContent = words[w].charAt(i);
-        letter.style.setProperty('--x', Math.round((Math.random() * 2 - 1) * 110) + 'px');
-        letter.style.setProperty('--y', Math.round((Math.random() * 2 - 1) * 80 - 20) + 'px');
-        letter.style.setProperty('--r', Math.round((Math.random() * 2 - 1) * 90) + 'deg');
+        // Gentle drift: letters settle into place rather than flying in from the edges
+        letter.style.setProperty('--x', Math.round((Math.random() * 2 - 1) * 24) + 'px');
+        letter.style.setProperty('--y', Math.round((Math.random() * 2 - 1) * 12 - 4) + 'px');
+        letter.style.setProperty('--r', Math.round((Math.random() * 2 - 1) * 12) + 'deg');
         letter.style.setProperty('--i', letterIndex);
         wordEl.appendChild(letter);
         letterIndex++;

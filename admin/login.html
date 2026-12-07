@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin Sign In | Queen Lateefa's Kitchen</title>
 
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&family=Pinyon+Script&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #FAF7F2;
@@ -18,6 +18,8 @@
       --on-accent: #FFFFFF;
       --error: #9B2C1A;
       --ok: #3E6B3A;
+      --brand: #2B211A;
+      --brand-accent: #E8853C;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -43,13 +45,53 @@
       color: var(--text);
       font-family: 'DM Sans', system-ui, sans-serif;
     }
+    .page { width: 100%; max-width: 420px; }
+
+    /* Brand band, matching the dashboard */
+    .brand-band {
+      background: var(--brand);
+      color: #FFFFFF;
+      padding: 1.25rem 1.25rem 1.35rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      border-radius: 16px 16px 0 0;
+    }
+    .brand-band::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--brand-accent), transparent);
+    }
+    .brand-logo {
+      width: 84px;
+      height: auto;
+      display: block;
+      margin: 0 auto 0.3rem;
+      animation: fade-in 1.2s ease both;
+    }
+    .brand-script {
+      font-family: 'Pinyon Script', 'Cormorant Garamond', cursive;
+      font-size: clamp(1.6rem, 6vw, 2.2rem);
+      line-height: 1.2;
+      color: var(--brand-accent);
+      margin: 0;
+    }
+    .brand-sub {
+      font-size: 0.7rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.7);
+      margin: 0.1rem 0 0;
+    }
+
     .card {
-      width: 100%;
-      max-width: 420px;
-      padding: 1.75rem;
+      padding: 1.6rem 1.75rem 1.75rem;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-top: 0;
+      border-radius: 0 0 16px 16px;
       box-shadow: 0 6px 24px rgba(31, 27, 22, 0.08);
       animation: card-in 0.6s ease-out both;
     }
@@ -78,6 +120,34 @@
       font: inherit;
     }
     input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(180, 71, 42, 0.18); }
+
+    /* Password field with show/hide eye */
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 3rem; }
+    .eye {
+      position: absolute;
+      top: 50%;
+      right: 0.4rem;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .eye:hover { color: var(--accent); background: transparent; }
+    .eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .eye svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .eye .eye-off { display: none; }
+    .eye.is-shown .eye-on { display: none; }
+    .eye.is-shown .eye-off { display: inline; }
+
     button {
       width: 100%;
       margin-top: 1.25rem;
@@ -102,41 +172,71 @@
     .message { min-height: 1.2rem; margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
     .hidden { display: none !important; }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: none; }
+    }
     @keyframes card-in {
       from { opacity: 0; transform: translateY(12px); }
       to { opacity: 1; transform: none; }
     }
+    @media (prefers-reduced-motion: reduce) {
+      .brand-logo, .card { animation: none; }
+    }
   </style>
 </head>
 <body>
-  <main class="card">
-    <p class="eyebrow">Restaurant staff</p>
-    <h1 id="title">Admin sign in</h1>
-    <p class="muted" id="subtitle">Queen Lateefa's Kitchen management</p>
+  <div class="page">
+    <header class="brand-band">
+      <img class="brand-logo" src="../images/logo-light.png" alt="Queen Lateefa's Kitchen logo" onerror="this.style.display='none'">
+      <p class="brand-script">Queen Lateefa's Kitchen</p>
+      <p class="brand-sub">Management</p>
+    </header>
 
-    <form id="login-form" novalidate>
-      <label>
-        Email
-        <input type="email" id="email" autocomplete="username" required>
-      </label>
-      <label>
-        Password
-        <input type="password" id="password" autocomplete="current-password" required>
-      </label>
-      <label class="hidden" id="confirm-wrap">
-        Confirm password
-        <input type="password" id="confirm" autocomplete="new-password">
-      </label>
-      <button type="submit" id="submit-btn">Sign in</button>
-      <p class="message" id="message" role="alert"></p>
-    </form>
+    <main class="card">
+      <p class="eyebrow">Restaurant staff</p>
+      <h1 id="title">Admin sign in</h1>
+      <p class="muted" id="subtitle">Queen Lateefa's Kitchen management</p>
 
-    <button type="button" class="link" id="mode-btn">New staff? Request access</button>
-  </main>
+      <form id="login-form" novalidate>
+        <label>
+          Email
+          <input type="email" id="email" autocomplete="username" required>
+        </label>
+
+        <label>
+          Password
+          <span class="pw-wrap">
+            <input type="password" id="password" autocomplete="current-password" required>
+            <button type="button" class="eye" data-target="password" aria-label="Show password" aria-pressed="false">
+              <svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-3.2 4.2"/><path d="M6.6 6.6A18 18 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/></svg>
+            </button>
+          </span>
+        </label>
+
+        <label class="hidden" id="confirm-wrap">
+          Confirm password
+          <span class="pw-wrap">
+            <input type="password" id="confirm" autocomplete="new-password">
+            <button type="button" class="eye" data-target="confirm" aria-label="Show password" aria-pressed="false">
+              <svg class="eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-3.2 4.2"/><path d="M6.6 6.6A18 18 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/></svg>
+            </button>
+          </span>
+        </label>
+
+        <button type="submit" id="submit-btn">Sign in</button>
+        <p class="message" id="message" role="alert"></p>
+      </form>
+
+      <button type="button" class="link" id="mode-btn">New staff? Request access</button>
+    </main>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script>
-    // Replace these two placeholders with your own values.
     // Use the Project URL and the publishable key (sb_publishable_...).
     // Never put the secret key in this file.
     var SUPABASE_URL = 'https://ajfuerybvxyyxmxesoud.supabase.co';
@@ -176,6 +276,24 @@
       setMode(!signupMode);
     });
 
+    /* ---------- Show or hide a password ---------- */
+
+    document.querySelectorAll('.eye').forEach(function (eye) {
+      eye.addEventListener('click', function () {
+        var input = document.getElementById(eye.getAttribute('data-target'));
+        var showing = input.type === 'text';
+
+        input.type = showing ? 'password' : 'text';
+        eye.classList.toggle('is-shown', !showing);
+        eye.setAttribute('aria-pressed', String(!showing));
+        eye.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+
+        input.focus();
+      });
+    });
+
+    /* ---------- Session and messages ---------- */
+
     // Already signed in and approved: go straight to the dashboard
     client.auth.getSession().then(function (result) {
       if (result.data.session && !signupMode) {
@@ -186,6 +304,8 @@
     // Show a message if the dashboard sent the user back
     var params = new URLSearchParams(window.location.search);
     if (params.get('signedout')) say('You have been signed out.', true);
+
+    /* ---------- Sign in and sign-up request ---------- */
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();

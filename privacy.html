@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function () {
+      var mode = 'system';
+      try { mode = localStorage.getItem('qlk-theme') || 'system'; } catch (e) {}
+      var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Privacy Policy | Queen Lateefa's Kitchen</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .policy { max-width: 720px; margin: 0 auto; }
+    .policy h2 { margin-top: 2rem; font-size: 1.5rem; }
+    .policy h3 { margin-top: 1.2rem; font-size: 1.15rem; }
+    .policy p, .policy li { font-size: 0.97rem; }
+    .policy ul { padding-left: 1.2rem; }
+    .policy li { margin-bottom: 0.4rem; }
+    .policy .updated { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body data-page="privacy">
+  <section class="policy page-top" id="privacy">
+    <div class="section-head">
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: [3 December2026]</p>
+    </div>
+
+    <h2>Who we are</h2>
+    <p>Queen Lateefa's Kitchen is a restaurant at Akawu Dadinkowa Road, Jos, Nigeria. This policy explains what personal information we collect through this website, why we collect it, and what we do with it.</p>
+    <p>Contact us at <strong>queenlatifah2kitchen@gmail.com</strong> or on WhatsApp at <strong>+234 803 585 3531</strong>.</p>
+
+    <h2>What we collect</h2>
+    <ul>
+      <li><strong>Orders:</strong> your name, phone number, email address and delivery address, plus the dishes you order and the total.</li>
+      <li><strong>Table reservations:</strong> your name, phone number, the date, time and number of guests, and any special requests you write.</li>
+      <li><strong>Enquiries:</strong> any details you send us on WhatsApp or by email.</li>
+    </ul>
+    <p>We do not collect card numbers, bank details or PINs. Payments are handled by our payment provider, Paystack, on its own secure pages.</p>
+
+    <h2>Why we use it</h2>
+    <ul>
+      <li>To prepare, deliver and confirm your orders.</li>
+      <li>To hold and confirm table reservations.</li>
+      <li>To reply to your enquiries.</li>
+      <li>To keep accurate records of payments and orders for our accounts.</li>
+    </ul>
+
+    <h2>Who we share it with</h2>
+    <ul>
+      <li><strong>Paystack</strong>, to process payments.</li>
+      <li><strong>Supabase</strong>, which stores our orders, reservations and menu data securely.</li>
+      <li><strong>Vercel</strong>, which hosts this website.</li>
+      <li><strong>WhatsApp</strong>, when you choose to message us.</li>
+    </ul>
+    <p>We do not sell your personal information or use it for advertising.</p>
+
+    <h2>How long we keep it</h2>
+    <p>We keep order and reservation records for as long as needed for our accounts and for handling any disputes, then archive or delete them. You can ask us to delete your details at any time, subject to any records we must keep by law.</p>
+
+    <h2>Who can see it</h2>
+    <p>Only restaurant staff who sign in to our admin dashboard can see order and reservation details, and only when they need them to do their work. Staff accounts are approved by the restaurant owner.</p>
+
+    <h2>Your rights</h2>
+    <p>Under the Nigeria Data Protection Act 2023, you can ask to see the personal information we hold about you, ask us to correct it, ask us to delete it, and object to certain uses. To make a request, contact us using the details above. We will respond within the time the law requires.</p>
+
+    <h2>Security</h2>
+    <p>We use encrypted connections (HTTPS), restrict access to customer records, keep payment secret keys off the website, and protect our admin area with sign-in and access controls. No system is perfectly secure, so please tell us straight away if you think your information has been misused.</p>
+
+    <h2>Cookies and local storage</h2>
+    <p>This site stores your theme choice, your shopping cart and your last order reference in your browser so the site works as you expect. It does not use advertising cookies.</p>
+
+    <h2>Changes to this policy</h2>
+    <p>We may update this policy. The date at the top shows when it last changed.</p>
+
+    <p><a href="index.html">Back to the homepage</a></p>
+  </section>
+
+  <script src="js/main.js" defer></script>
+</body>
+</html>

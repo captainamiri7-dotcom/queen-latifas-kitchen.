@@ -24,7 +24,10 @@
     </div>
 
     <div class="menu-tools">
-      <input type="search" class="menu-search" id="menu-search" placeholder="Search dishes" aria-label="Search dishes">
+      <div class="search-wrap">
+        <input type="search" class="menu-search" id="menu-search" placeholder="Search dishes or meal times" aria-label="Search dishes" autocomplete="off" aria-autocomplete="list" aria-controls="menu-suggest" aria-expanded="false">
+        <ul class="suggest" id="menu-suggest" role="listbox" hidden></ul>
+      </div>
 
       <div>
         <div class="chip-label">Meal time</div>
@@ -73,6 +76,15 @@
 
     var items = [];
     var state = { meal: 'all', type: 'all', diet: 'all', q: '' };
+    var suggestions = [];
+    var activeSuggest = -1;
+
+    var MEAL_LABELS = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', all_day: 'All day' };
+    var TYPE_LABELS = { food: 'Food', dessert: 'Desserts', drink: 'Drinks' };
+    var DIET_LABELS = { normal: 'Normal', diabetic_friendly: 'Diabetic-friendly' };
+
+    var searchEl = document.getElementById('menu-search');
+    var suggestEl = document.getElementById('menu-suggest');
 
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -98,7 +110,7 @@
       if (state.type !== 'all' && d.dish_type !== state.type) return false;
       if (state.diet !== 'all' && (d.diet || []).indexOf(state.diet) === -1) return false;
       if (state.q) {
-        var text = (d.name + ' ' + (d.description || '')).toLowerCase();
+        var text = (d.name + ' ' + (d.description || '') + ' ' + (d.category || '')).toLowerCase();
         if (text.indexOf(state.q) === -1) return false;
       }
       return true;
@@ -142,7 +154,6 @@
 
       status.textContent = '';
 
-      // Group by heading, keeping the order staff set
       var groups = [];
       var byCat = {};
       shown.forEach(function (d) {
@@ -159,7 +170,6 @@
       }).join('');
     }
 
-    // Moves the sliding indicator under the chosen chip
     function moveIndicator(track) {
       var chip = track.querySelector('.chip.is-on');
       var indicator = track.querySelector('.chip-indicator');
@@ -168,29 +178,152 @@
       indicator.style.transform = 'translateX(' + chip.offsetLeft + 'px)';
     }
 
-    // Chips: tapping one selects it within its own row, and the indicator glides to it
+    // Builds the suggestion list from the menu itself: dish names, headings, meal times, types and diet tags
+    function buildSuggestions(q) {
+      var list = [];
+      var seen = {};
+
+      function add(label, kind, apply) {
+        var key = kind + ':' + label.toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        list.push({ label: label, kind: kind, apply: apply });
+      }
+
+      function hit(text) {
+        return String(text || '').toLowerCase().indexOf(q) !== -1;
+      }
+
+      items.forEach(function (d) {
+        if (hit(d.name)) add(d.name, 'Dish', { q: d.name });
+        if (hit(d.category)) add(d.category, 'Heading', { q: d.category });
+      });
+
+      Object.keys(MEAL_LABELS).forEach(function (k) {
+        if (hit(MEAL_LABELS[k])) add(MEAL_LABELS[k], 'Meal time', { meal: k });
+      });
+      Object.keys(TYPE_LABELS).forEach(function (k) {
+        if (hit(TYPE_LABELS[k])) add(TYPE_LABELS[k], 'Type', { type: k });
+      });
+      Object.keys(DIET_LABELS).forEach(function (k) {
+        if (hit(DIET_LABELS[k])) add(DIET_LABELS[k], 'Diet', { diet: k });
+      });
+
+      return list.slice(0, 8);
+    }
+
+    function closeSuggest() {
+      suggestEl.hidden = true;
+      suggestEl.innerHTML = '';
+      searchEl.setAttribute('aria-expanded', 'false');
+      activeSuggest = -1;
+      suggestions = [];
+    }
+
+    function showSuggest() {
+      var q = searchEl.value.trim().toLowerCase();
+      if (!q || !items.length) {
+        closeSuggest();
+        return;
+      }
+
+      suggestions = buildSuggestions(q);
+      if (!suggestions.length) {
+        closeSuggest();
+        return;
+      }
+
+      suggestEl.innerHTML = suggestions.map(function (s, i) {
+        return '<li role="option" class="suggest-item" data-i="' + i + '">' +
+          '<span>' + escapeHtml(s.label) + '</span>' +
+          '<small>' + escapeHtml(s.kind) + '</small>' +
+        '</li>';
+      }).join('');
+      suggestEl.hidden = false;
+      searchEl.setAttribute('aria-expanded', 'true');
+      activeSuggest = -1;
+    }
+
+    // Applies a suggestion: a dish or heading becomes the search text, a meal, type or diet sets its filter
+    function applySuggestion(s) {
+      if (s.apply.q !== undefined) {
+        state.q = s.apply.q.toLowerCase();
+        searchEl.value = s.apply.q;
+      } else {
+        if (s.apply.meal) setChip('meal', s.apply.meal);
+        if (s.apply.type) setChip('type', s.apply.type);
+        if (s.apply.diet) setChip('diet', s.apply.diet);
+        state.q = '';
+        searchEl.value = '';
+      }
+      closeSuggest();
+      render();
+    }
+
+    function setChip(key, value) {
+      state[key] = value;
+      var track = document.querySelector('.chip-track[data-filter="' + key + '"]');
+      if (!track) return;
+      track.querySelectorAll('.chip').forEach(function (c) {
+        c.classList.toggle('is-on', c.getAttribute('data-value') === value);
+      });
+      moveIndicator(track);
+    }
+
     document.querySelector('.menu-tools').addEventListener('click', function (event) {
       var chip = event.target.closest('.chip');
       if (!chip) return;
 
       var track = chip.parentNode;
       var key = track.getAttribute('data-filter');
-      state[key] = chip.getAttribute('data-value');
-
-      track.querySelectorAll('.chip').forEach(function (c) {
-        c.classList.toggle('is-on', c === chip);
-      });
-
-      moveIndicator(track);
+      setChip(key, chip.getAttribute('data-value'));
       render();
     });
 
-    document.getElementById('menu-search').addEventListener('input', function (event) {
+    searchEl.addEventListener('input', function (event) {
       state.q = event.target.value.trim().toLowerCase();
+      showSuggest();
       render();
     });
 
-    // Place each indicator under its starting chip, and keep it right if the screen changes
+    // Keyboard: arrows move through suggestions, Enter applies, Escape closes
+    searchEl.addEventListener('keydown', function (event) {
+      if (suggestEl.hidden || !suggestions.length) return;
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        activeSuggest = (activeSuggest + 1) % suggestions.length;
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        activeSuggest = (activeSuggest - 1 + suggestions.length) % suggestions.length;
+      } else if (event.key === 'Enter' && activeSuggest >= 0) {
+        event.preventDefault();
+        applySuggestion(suggestions[activeSuggest]);
+        return;
+      } else if (event.key === 'Escape') {
+        closeSuggest();
+        return;
+      } else {
+        return;
+      }
+
+      suggestEl.querySelectorAll('.suggest-item').forEach(function (li, i) {
+        li.classList.toggle('is-active', i === activeSuggest);
+      });
+    });
+
+    // Tapping a suggestion (mousedown fires before the input loses focus)
+    suggestEl.addEventListener('mousedown', function (event) {
+      var item = event.target.closest('.suggest-item');
+      if (!item) return;
+      event.preventDefault();
+      applySuggestion(suggestions[parseInt(item.getAttribute('data-i'), 10)]);
+    });
+
+    searchEl.addEventListener('blur', function () {
+      setTimeout(closeSuggest, 150);
+    });
+
     document.querySelectorAll('.chip-track').forEach(moveIndicator);
     window.addEventListener('resize', function () {
       document.querySelectorAll('.chip-track').forEach(moveIndicator);

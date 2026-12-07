@@ -2256,4 +2256,325 @@
     }
 
     function reservationCardHtml(r) {
-      var label = capitalise(r.status.replace(
+      var label = capitalise(r.status.replace('_', ' '));
+      return '<div class="item-row' + (r.archived_at ? ' is-archived' : '') + '" data-reservation-id="' + escapeHtml(r.id) + '" data-current="' + escapeHtml(r.status) + '" data-selected="' + escapeHtml(r.status) + '">' +
+        '<div class="who">' + escapeHtml(r.customer_name) + ' · ' + escapeHtml(r.guests) + ' guest(s)</div>' +
+        '<div>' + escapeHtml(r.reservation_date) + ' at ' + escapeHtml(r.reservation_time) + '</div>' +
+        '<div class="muted">Phone: ' + escapeHtml(r.customer_phone) + '</div>' +
+        (r.notes ? '<div class="muted">Notes: ' + escapeHtml(r.notes) + '</div>' : '') +
+        '<div><span class="tag' + (r.status === 'confirmed' ? '' : ' off') + '">' + escapeHtml(label) + '</span></div>' +
+        '<div class="status-label">Decision</div>' +
+        segmentsHtml(RESERVATION_STATUSES, r.status) +
+        '<div class="row-actions">' +
+          '<button type="button" class="saved" data-save="reservation" data-id="' + escapeHtml(r.id) + '" disabled>Saved ✓</button>' +
+          rowControls('reservations', r.id, !!r.archived_at) +
+        '</div></div>';
+    }
+
+    function resKey() {
+      return [
+        resView,
+        $('res-search').value.trim().toLowerCase(),
+        resShown().map(function (r) {
+          return [r.id, r.status, r.archived_at || ''].join(':');
+        }).join(',')
+      ].join('|');
+    }
+
+    function updateResChrome() {
+      var counts = [
+        reservationsCache.filter(function (r) { return resInView(r, 'new'); }).length,
+        reservationsCache.filter(function (r) { return resInView(r, 'done'); }).length,
+        reservationsCache.filter(function (r) { return resInView(r, 'archived'); }).length
+      ];
+      var subHtml = subTabsHtml([
+        { key: 'new', label: 'New', count: counts[0] },
+        { key: 'done', label: 'Settled', count: counts[1] },
+        { key: 'archived', label: 'Archived', count: counts[2] }
+      ], resView);
+      var bulkHtml = bulkBarHtml(resView, resShown().length);
+      var chrome = subHtml + '||' + bulkHtml;
+      if (chrome === lastResChrome) return;
+      lastResChrome = chrome;
+      $('res-subtabs').innerHTML = subHtml;
+      $('res-bulk').innerHTML = bulkHtml;
+    }
+
+    function renderReservations(force) {
+      updateResChrome();
+      var key = resKey();
+      if (!force && key === lastResKey) return;
+      lastResKey = key;
+
+      var rows = resShown();
+      if (!rows.length) {
+        $('reservations-list').innerHTML = '<p class="empty">' + ($('res-search').value ? 'No reservations match your search.' : 'Nothing here right now.') + '</p>';
+        return;
+      }
+      $('reservations-list').innerHTML = rows.map(reservationCardHtml).join('');
+    }
+
+    function patchReservationRow(id) {
+      var list = $('reservations-list');
+      var row = list.querySelector('[data-reservation-id="' + id + '"]');
+      var item = null;
+      reservationsCache.forEach(function (x) { if (x.id === id) item = x; });
+
+      if (row && item && resInView(item, resView) && resMatchesSearch(item)) {
+        row.outerHTML = reservationCardHtml(item);
+      } else if (row) {
+        row.classList.add('row-leave');
+        setTimeout(function () {
+          if (row.parentNode) row.parentNode.removeChild(row);
+          if (!list.querySelector('[data-reservation-id]')) {
+            list.innerHTML = '<p class="empty">Nothing here right now.</p>';
+          }
+        }, 300);
+      }
+
+      lastResKey = resKey();
+      updateResChrome();
+    }
+
+    $('res-search').addEventListener('input', function () { renderReservations(true); });
+
+    $('res-subtabs').addEventListener('click', function (event) {
+      var b = event.target.closest('.sub-tab');
+      if (!b) return;
+      resView = b.getAttribute('data-view');
+      renderReservations(true);
+    });
+
+    $('reservations-list').addEventListener('click', function (event) {
+      var seg = event.target.closest('.seg');
+      if (seg) {
+        var segRow = seg.closest('[data-reservation-id]');
+        segRow.setAttribute('data-selected', seg.getAttribute('data-status'));
+        syncRow(segRow);
+        return;
+      }
+
+      var act = event.target.closest('button[data-act]');
+      if (act) {
+        var id = act.getAttribute('data-id');
+        var what = act.getAttribute('data-act');
+
+        if (what === 'delete') {
+          deleteRecords('reservations', [id], function () {
+            reservationsCache = reservationsCache.filter(function (x) { return x.id !== id; });
+            renderReservations(true);
+          });
+          return;
+        }
+
+        var archive = what === 'archive';
+        setArchived('reservations', [id], archive).then(function (res) {
+          if (res.error) { say('Could not update the reservation: ' + res.error.message); return; }
+          setCacheArchived(reservationsCache, [id], archive ? new Date().toISOString() : null);
+          say(archive ? 'Reservation archived.' : 'Reservation restored.', true);
+          patchReservationRow(id);
+        });
+        return;
+      }
+
+      var btn = event.target.closest('button[data-save="reservation"]');
+      if (btn) {
+        if (btn.disabled) return;
+        var resRow = btn.closest('[data-reservation-id]');
+        var resId = btn.getAttribute('data-id');
+        var status = resRow.getAttribute('data-selected');
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+        // Only status and updated_at can be changed. The database blocks anything else.
+        client.from('reservations').update({ status: status, updated_at: new Date().toISOString() }).eq('id', resId)
+          .then(function (res) {
+            if (res.error) {
+              btn.disabled = false;
+              btn.textContent = 'Save';
+              say('Could not update reservation: ' + res.error.message);
+              return;
+            }
+            reservationsCache.forEach(function (x) { if (x.id === resId) x.status = status; });
+            say('Reservation status saved.', true);
+            patchReservationRow(resId);
+          });
+      }
+    });
+
+    $('res-bulk').addEventListener('click', function (event) {
+      var b = event.target.closest('button[data-bulk]');
+      if (!b) return;
+      var ids = resShown().map(function (r) { return r.id; });
+      if (!ids.length) return;
+
+      var archive = b.getAttribute('data-bulk') === 'archive';
+      if (archive && !window.confirm('Archive ' + ids.length + ' reservation(s)? They stay in the Archived list.')) return;
+
+      setArchived('reservations', ids, archive).then(function (res) {
+        if (res.error) { say('Could not update reservations: ' + res.error.message); return; }
+        setCacheArchived(reservationsCache, ids, archive ? new Date().toISOString() : null);
+        say(archive ? ids.length + ' reservation(s) archived.' : ids.length + ' reservation(s) restored.', true);
+        renderReservations(true);
+      });
+    });
+
+    /* ---------- Staff (super admins only) ---------- */
+
+    function loadStaff() {
+      client.from('staff')
+        .select('user_id, email, role, is_active')
+        .order('created_at', { ascending: true })
+        .then(function (res) {
+          if (res.error) { say('Could not load staff: ' + res.error.message); return; }
+          renderStaff(res.data || []);
+        });
+    }
+
+    function renderStaff(rows) {
+      var pendingHtml = '';
+      var activeHtml = '';
+
+      rows.forEach(function (row) {
+        var isMe = row.user_id === me.id;
+        var email = escapeHtml(row.email);
+        var id = row.user_id;
+
+        if (!row.is_active) {
+          pendingHtml += '<div class="item-row"><div class="who">' + email + '</div>' +
+            '<div><span class="tag off">Pending approval</span></div>' +
+            '<div class="row-actions">' +
+              '<button class="primary" type="button" data-action="approve" data-role="staff" data-id="' + id + '">Approve as staff</button>' +
+              '<button type="button" data-action="approve" data-role="super_admin" data-id="' + id + '">Approve as super admin</button>' +
+              '<button class="danger" type="button" data-action="remove" data-id="' + id + '">Reject</button>' +
+            '</div></div>';
+          return;
+        }
+
+        var roleLabel = row.role === 'super_admin' ? 'Super admin' : 'Staff';
+        var nextRole = row.role === 'super_admin' ? 'staff' : 'super_admin';
+        var nextRoleLabel = row.role === 'super_admin' ? 'Make staff' : 'Make super admin';
+
+        activeHtml += '<div class="item-row"><div class="who">' + email + (isMe ? ' (you)' : '') + '</div>' +
+          '<div><span class="tag">' + roleLabel + '</span><span class="tag">Active</span></div>' +
+          '<div class="row-actions">' +
+            '<button type="button" data-action="role" data-role="' + nextRole + '" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>' + nextRoleLabel + '</button>' +
+            '<button type="button" data-action="deactivate" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>Deactivate</button>' +
+            '<button type="button" class="danger" data-action="remove" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>Remove</button>' +
+          '</div></div>';
+      });
+
+      $('pending-list').innerHTML = pendingHtml || '<p class="muted">No pending requests.</p>';
+      $('staff-list').innerHTML = activeHtml || '<p class="muted">No active staff yet.</p>';
+    }
+
+    $('panel-staff').addEventListener('click', function (event) {
+      var btn = event.target.closest('button[data-action]');
+      if (!btn || btn.disabled) return;
+      var id = btn.getAttribute('data-id');
+      var action = btn.getAttribute('data-action');
+      var request;
+
+      if (action === 'approve') {
+        request = client.from('staff').update({ is_active: true, role: btn.getAttribute('data-role') }).eq('user_id', id);
+      } else if (action === 'role') {
+        request = client.from('staff').update({ role: btn.getAttribute('data-role') }).eq('user_id', id);
+      } else if (action === 'deactivate') {
+        request = client.from('staff').update({ is_active: false }).eq('user_id', id);
+      } else if (action === 'remove') {
+        if (!window.confirm('Remove this person from staff? They will lose dashboard access.')) return;
+        request = client.from('staff').delete().eq('user_id', id);
+      } else {
+        return;
+      }
+
+      request.then(function (res) {
+        if (res.error) { say('Could not update staff: ' + res.error.message); return; }
+        say('Staff list updated.', true);
+        loadStaff();
+      });
+    });
+
+    /* ---------- Access check, polling and sign-out ---------- */
+
+    client.auth.getSession().then(function (result) {
+      var session = result.data.session;
+      if (!session) { goToLogin(); return; }
+
+      return client
+        .from('staff')
+        .select('role, is_active')
+        .eq('user_id', session.user.id)
+        .maybeSingle()
+        .then(function (res) {
+          if (res.error) {
+            say('Could not check your access. Please try again.');
+            $('loading').classList.add('hidden');
+            $('app').classList.remove('hidden');
+            return;
+          }
+
+          var row = res.data;
+          if (!row) { showDenied('Access denied. Your account has not been set up as staff.'); return; }
+          if (!row.is_active) {
+            showDenied('Your access request is waiting for approval. You will be able to sign in once it is approved.');
+            return;
+          }
+
+          me.id = session.user.id;
+          me.role = row.role;
+
+          $('who').textContent = 'Signed in as ' + session.user.email + ' · ' + (row.role === 'super_admin' ? 'Super admin' : 'Staff');
+          $('loading').classList.add('hidden');
+          $('app').classList.remove('hidden');
+
+          renderAddForm();
+          renderSpecials();
+          renderBannerAddForm();
+          renderGallery();
+
+          if (row.role === 'super_admin') {
+            $('tab-staff').classList.remove('hidden');
+            loadStaff();
+          }
+
+          loadMenu();
+          loadSpecials();
+          loadBanners();
+          loadGallery();
+          loadOrders();
+          loadReservations();
+          refreshAlerts();
+          refreshSummary();
+
+          // Every minute: refresh counts and the summary, and re-read the open list.
+          // The list only redraws if something has actually changed.
+          setInterval(function () {
+            refreshAlerts();
+            refreshSummary();
+            if ($('panel-orders').classList.contains('is-active')) loadOrders();
+            if ($('panel-reservations').classList.contains('is-active')) loadReservations();
+          }, 60000);
+        });
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && me.id) {
+        refreshAlerts();
+        refreshSummary();
+      }
+    });
+
+    $('sign-out').addEventListener('click', function () {
+      say('');
+      this.disabled = true;
+      this.textContent = 'Signing out...';
+      client.auth.signOut({ scope: 'local' })
+        .catch(function () {})
+        .then(function () {
+          clearStoredSession();
+          goToLogin('signedout=1');
+        });
+    });
+  </script>
+</body>
+</html>

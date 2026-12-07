@@ -35,23 +35,27 @@
       }
     }
     * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
     body {
       margin: 0;
-      min-height: 100vh;
       display: grid;
       place-items: center;
-      padding: 1.25rem;
+      padding: 1rem;
       background: var(--bg);
       color: var(--text);
       font-family: 'DM Sans', system-ui, sans-serif;
     }
-    .page { width: 100%; max-width: 420px; }
+    .page { width: 100%; max-width: 420px; max-height: 100%; }
 
     /* Brand band, matching the dashboard */
     .brand-band {
       background: var(--brand);
       color: #FFFFFF;
-      padding: 1.25rem 1.25rem 1.35rem;
+      padding: 1.1rem 1.25rem 1.2rem;
       text-align: center;
       position: relative;
       overflow: hidden;
@@ -65,11 +69,10 @@
       background: linear-gradient(90deg, transparent, var(--brand-accent), transparent);
     }
     .brand-logo {
-      width: 84px;
+      width: 74px;
       height: auto;
       display: block;
-      margin: 0 auto 0.3rem;
-      animation: fade-in 1.2s ease both;
+      margin: 0 auto 0.2rem;
     }
     .brand-script {
       font-family: 'Pinyon Script', 'Cormorant Garamond', cursive;
@@ -87,13 +90,12 @@
     }
 
     .card {
-      padding: 1.6rem 1.75rem 1.75rem;
+      padding: 1.4rem 1.6rem 1.5rem;
       background: var(--surface);
       border: 1px solid var(--border);
       border-top: 0;
       border-radius: 0 0 16px 16px;
       box-shadow: 0 6px 24px rgba(31, 27, 22, 0.08);
-      animation: card-in 0.6s ease-out both;
     }
     .eyebrow {
       margin: 0 0 0.4rem;
@@ -105,14 +107,14 @@
     h1 {
       margin: 0;
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 2rem;
+      font-size: 1.9rem;
       font-weight: 600;
     }
-    .muted { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }
-    label { display: grid; gap: 0.35rem; margin-top: 1rem; font-size: 0.85rem; font-weight: 500; }
+    .muted { margin: 0.3rem 0 0; color: var(--muted); font-size: 0.9rem; }
+    label { display: grid; gap: 0.3rem; margin-top: 0.85rem; font-size: 0.85rem; font-weight: 500; }
     input {
       width: 100%;
-      padding: 0.8rem 0.95rem;
+      padding: 0.75rem 0.95rem;
       border: 1px solid var(--border);
       border-radius: 12px;
       background: var(--bg);
@@ -150,8 +152,8 @@
 
     button {
       width: 100%;
-      margin-top: 1.25rem;
-      padding: 0.95rem;
+      margin-top: 1.1rem;
+      padding: 0.9rem;
       border: 0;
       border-radius: 12px;
       background: var(--accent);
@@ -164,26 +166,14 @@
     button.link {
       background: none;
       color: var(--accent);
-      margin-top: 0.9rem;
+      margin-top: 0.6rem;
       padding: 0.4rem;
       font-size: 0.9rem;
       font-weight: 400;
     }
-    .message { min-height: 1.2rem; margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--error); }
+    .message { min-height: 1.2rem; margin: 0.7rem 0 0; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
     .hidden { display: none !important; }
-
-    @keyframes fade-in {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: none; }
-    }
-    @keyframes card-in {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .brand-logo, .card { animation: none; }
-    }
   </style>
 </head>
 <body>

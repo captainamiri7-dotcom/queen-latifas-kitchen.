@@ -2259,5 +2259,102 @@
         });
     });
   </script>
+  <!-- Today at a glance: summary tiles above the tabs -->
+<style>
+  .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin: 0 0 1.1rem; }
+  @media (min-width: 760px) { .summary { grid-template-columns: repeat(4, 1fr); } }
+  .sum-tile {
+    text-align: left; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 14px;
+    background: var(--surface); color: var(--text); cursor: pointer;
+  }
+  .sum-tile:hover { border-color: var(--accent); }
+  .sum-tile .sum-num { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
+  .sum-tile .sum-label { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 0.2rem; }
+  .sum-tile .sum-note { font-size: 0.75rem; color: var(--muted); margin-top: 0.4rem; }
+  .sum-tile.is-alert .sum-num { color: var(--accent); }
+</style>
+<script>
+  (function () {
+    var box = document.createElement('div');
+    box.className = 'summary';
+    box.id = 'summary';
+    box.setAttribute('aria-label', 'Today at a glance');
+
+    var tabs = document.querySelector('.tabs');
+    tabs.parentNode.insertBefore(box, tabs);
+
+    function naira(amount) {
+      return '\u20A6' + String(Math.round(amount || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function startOfToday() {
+      var d = new Date();
+      d.setHours(0, 0, 0, 0);
+      return d.toISOString();
+    }
+
+    function tile(tab, num, label, alert, note) {
+      return '<button type="button" class="sum-tile' + (alert ? ' is-alert' : '') + '" data-go="' + tab + '">' +
+        '<div class="sum-num">' + num + '</div>' +
+        '<div class="sum-label">' + label + '</div>' +
+        '<div class="sum-note">' + note + '</div>' +
+      '</button>';
+    }
+
+    function refresh() {
+      // Wait until the staff check in the main script has finished
+      if (!me.id) {
+        setTimeout(refresh, 500);
+        return;
+      }
+
+      Promise.all([
+        client.from('orders').select('status').is('archived_at', null).limit(500),
+        client.from('reservations').select('status').is('archived_at', null).limit(500),
+        client.from('menu_items').select('id').eq('available', false),
+        client.from('orders').select('total_kobo').eq('payment_status', 'paid').gte('created_at', startOfToday()).limit(1000)
+      ]).then(function (results) {
+        var orders = results[0];
+        var reservations = results[1];
+        var hidden = results[2];
+        var paidToday = results[3];
+
+        if (orders.error || reservations.error || hidden.error || paidToday.error) {
+          box.innerHTML = '<p class="muted">Today\'s summary could not load. Please refresh the page.</p>';
+          return;
+        }
+
+        var newOrders = (orders.data || []).filter(function (o) {
+          return ORDER_NEW.indexOf(o.status) !== -1;
+        }).length;
+
+        var waitingRes = (reservations.data || []).filter(function (r) {
+          return RES_NEW.indexOf(r.status) !== -1;
+        }).length;
+
+        var paid = (paidToday.data || []).reduce(function (sum, o) {
+          return sum + (o.total_kobo || 0);
+        }, 0) / 100;
+
+        var hiddenCount = (hidden.data || []).length;
+
+        box.innerHTML =
+          tile('orders', newOrders, 'New orders', newOrders > 0, 'Waiting for action') +
+          tile('reservations', waitingRes, 'Bookings to answer', waitingRes > 0, 'Awaiting or cancel requests') +
+          tile('orders', naira(paid), 'Paid today', false, 'From paid orders') +
+          tile('dishes', hiddenCount, 'Dishes hidden', false, 'Unavailable on the menu');
+      });
+    }
+
+    // Tapping a tile opens that tab
+    box.addEventListener('click', function (event) {
+      var t = event.target.closest('[data-go]');
+      if (t) showTab(t.getAttribute('data-go'));
+    });
+
+    refresh();
+    setInterval(refresh, 60000);
+  })();
+                         </script>
 </body>
   </html>

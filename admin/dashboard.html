@@ -116,7 +116,9 @@
       display: grid; gap: 0.6rem; padding: 1rem 1.1rem; margin-top: 0.75rem;
       border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2);
     }
+    .item-row[data-order-id], .item-row[data-reservation-id] { cursor: pointer; }
     .item-row.is-archived { opacity: 0.8; }
+    .row-leave { opacity: 0; transform: translateX(-12px); transition: opacity 0.3s ease, transform 0.3s ease; }
     .who { font-weight: 600; word-break: break-word; }
     .tag {
       display: inline-block; padding: 0.1rem 0.6rem; margin-right: 0.3rem; border: 1px solid var(--accent);
@@ -157,6 +159,49 @@
 
     .message { min-height: 1.2rem; margin: 0.9rem auto 0; max-width: 1100px; padding: 0 1.25rem; font-size: 0.9rem; color: var(--error); }
     .message.ok { color: var(--ok); }
+
+    /* Today at a glance */
+    .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin: 0 0 1.1rem; }
+    @media (min-width: 760px) { .summary { grid-template-columns: repeat(4, 1fr); } }
+    .sum-tile {
+      text-align: left; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 14px;
+      background: var(--surface); color: var(--text); cursor: pointer; font: inherit;
+    }
+    .sum-tile:hover { border-color: var(--accent); }
+    .sum-tile .sum-num { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
+    .sum-tile .sum-label { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 0.2rem; }
+    .sum-tile .sum-note { font-size: 0.75rem; color: var(--muted); margin-top: 0.4rem; }
+    .sum-tile.is-alert .sum-num { color: var(--accent); }
+
+    /* Order detail view */
+    .od-overlay {
+      position: fixed; inset: 0; z-index: 2000; display: flex; align-items: flex-end; justify-content: center;
+      background: rgba(12, 9, 7, 0.55); opacity: 0; visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s;
+    }
+    .od-overlay.is-open { opacity: 1; visibility: visible; }
+    .od-sheet {
+      width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto;
+      padding: 1.2rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+      background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(0,0,0,0.25);
+      transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .od-overlay.is-open .od-sheet { transform: translateY(0); }
+    .od-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.8rem; }
+    .od-head h2 { font-size: 1.4rem; }
+    .od-section { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+    .od-label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.3rem; }
+    .od-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+    .od-items li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0.7rem; border-radius: 10px; background: var(--surface-2); font-size: 0.95rem; }
+    .od-total { display: flex; justify-content: space-between; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.4rem; font-weight: 600; margin-top: 0.7rem; }
+    .od-actions { display: grid; gap: 0.5rem; margin-top: 1.1rem; }
+    .od-actions a {
+      display: block; text-align: center; padding: 0.8rem; border-radius: 12px; text-decoration: none;
+      background: var(--accent); color: var(--on-accent); font-weight: 500;
+    }
+    .od-actions a.od-ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+    .od-close { width: 100%; padding: 0.75rem; }
+    .od-text { font-size: 0.95rem; word-break: break-word; }
 
     @media (min-width: 640px) {
       .group-head { grid-template-columns: 1fr auto; }
@@ -373,8 +418,6 @@
         </div>
       </section>
 
-      <!-- ORDERS AND RESERVATIONS SHARED SETTINGS: staff only -->
-
       <!-- STAFF -->
       <section class="panel" id="panel-staff">
         <div class="panel-head">
@@ -447,6 +490,10 @@
     var reservationsCache = [];
     var ordersView = 'new';
     var resView = 'new';
+    var lastOrdersKey = null;
+    var lastOrdersChrome = null;
+    var lastResKey = null;
+    var lastResChrome = null;
     var lastAlertCount = 0;
 
     function $(id) { return document.getElementById(id); }
@@ -469,6 +516,12 @@
       var m = d.getMonth() + 1;
       var day = d.getDate();
       return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+    }
+
+    function startOfToday() {
+      var d = new Date();
+      d.setHours(0, 0, 0, 0);
+      return d.toISOString();
     }
 
     function say(text, ok) {
@@ -555,6 +608,55 @@
       var btn = event.target.closest('.tab-btn');
       if (btn) showTab(btn.getAttribute('data-tab'));
     });
+
+    /* ---------- Today at a glance ---------- */
+
+    var summaryBox = document.createElement('div');
+    summaryBox.className = 'summary';
+    summaryBox.id = 'summary';
+    summaryBox.setAttribute('aria-label', 'Today at a glance');
+    document.querySelector('.tabs').parentNode.insertBefore(summaryBox, document.querySelector('.tabs'));
+
+    summaryBox.addEventListener('click', function (event) {
+      var t = event.target.closest('[data-go]');
+      if (t) showTab(t.getAttribute('data-go'));
+    });
+
+    function sumTile(tab, num, label, alert, note) {
+      return '<button type="button" class="sum-tile' + (alert ? ' is-alert' : '') + '" data-go="' + tab + '">' +
+        '<div class="sum-num">' + num + '</div>' +
+        '<div class="sum-label">' + label + '</div>' +
+        '<div class="sum-note">' + note + '</div>' +
+      '</button>';
+    }
+
+    function refreshSummary() {
+      if (!me.id) return;
+
+      Promise.all([
+        client.from('orders').select('status').is('archived_at', null).limit(500),
+        client.from('reservations').select('status').is('archived_at', null).limit(500),
+        client.from('menu_items').select('id').eq('available', false),
+        client.from('orders').select('total_kobo').eq('payment_status', 'paid').gte('created_at', startOfToday()).limit(1000)
+      ]).then(function (results) {
+        var orders = results[0], reservations = results[1], hidden = results[2], paidToday = results[3];
+
+        if (orders.error || reservations.error || hidden.error || paidToday.error) {
+          summaryBox.innerHTML = '<p class="muted">Today\'s summary could not load. Please refresh the page.</p>';
+          return;
+        }
+
+        var newOrders = (orders.data || []).filter(function (o) { return ORDER_NEW.indexOf(o.status) !== -1; }).length;
+        var waitingRes = (reservations.data || []).filter(function (r) { return RES_NEW.indexOf(r.status) !== -1; }).length;
+        var paid = (paidToday.data || []).reduce(function (sum, o) { return sum + (o.total_kobo || 0); }, 0) / 100;
+
+        summaryBox.innerHTML =
+          sumTile('orders', newOrders, 'New orders', newOrders > 0, 'Waiting for action') +
+          sumTile('reservations', waitingRes, 'Bookings to answer', waitingRes > 0, 'Awaiting or cancel requests') +
+          sumTile('orders', naira(paid), 'Paid today', false, 'From paid orders') +
+          sumTile('dishes', hidden.data ? hidden.data.length : 0, 'Dishes hidden', false, 'Unavailable on the menu');
+      });
+    }
 
     /* ---------- Notifications ---------- */
 
@@ -1010,7 +1112,7 @@
         });
     });
 
-    /* ---------- Today's Specials (all active staff) ---------- */
+    /* ---------- Today's Specials ---------- */
 
     function specialFields(s) {
       return [s.name, s.desc, s.price, s.visible, s.sort, s.image];
@@ -1171,7 +1273,6 @@
       }
     });
 
-    // Add-special form
     $('spec-photo').addEventListener('change', function () {
       var file = this.files[0];
       if (!file) return;
@@ -1248,7 +1349,7 @@
         });
     });
 
-    /* ---------- Banners (all active staff) ---------- */
+    /* ---------- Banners ---------- */
 
     function bannerFields(b) {
       return [b.title, b.body, b.label, b.link, b.starts, b.ends, b.visible, b.sort, b.image];
@@ -1515,7 +1616,7 @@
         });
     });
 
-    /* ---------- Gallery (all active staff) ---------- */
+    /* ---------- Gallery ---------- */
 
     function photoFields(p) {
       return [p.category, p.caption, p.visible, p.sort, p.image];
@@ -1739,7 +1840,7 @@
         });
     });
 
-    /* ---------- Orders and reservations: shared helpers ---------- */
+    /* ---------- Shared helpers: orders and reservations ---------- */
 
     function segmentsHtml(options, current) {
       return '<div class="segments" role="group" aria-label="Status">' +
@@ -1797,6 +1898,13 @@
       return client.from(kind).update({ archived_at: value }).in('id', ids);
     }
 
+    // Keeps the local copy in step with the database after an archive or restore
+    function setCacheArchived(cache, ids, value) {
+      cache.forEach(function (x) {
+        if (ids.indexOf(x.id) !== -1) x.archived_at = value;
+      });
+    }
+
     function deleteRecords(kind, ids, afterDone) {
       var label = kind === 'orders' ? 'order' : 'reservation';
       var plural = ids.length === 1 ? label : label + 's';
@@ -1810,6 +1918,91 @@
       });
     }
 
+    /* ---------- Order detail view ---------- */
+
+    var odOverlay = document.createElement('div');
+    odOverlay.className = 'od-overlay';
+    odOverlay.id = 'od-overlay';
+    odOverlay.setAttribute('role', 'dialog');
+    odOverlay.setAttribute('aria-modal', 'true');
+    odOverlay.setAttribute('aria-label', 'Order details');
+    odOverlay.setAttribute('aria-hidden', 'true');
+    odOverlay.innerHTML = '<div class="od-sheet" id="od-sheet"></div>';
+    document.body.appendChild(odOverlay);
+
+    function whatsappNumber(phone) {
+      var d = String(phone || '').replace(/[^\d]/g, '');
+      if (d.indexOf('0') === 0) d = '234' + d.slice(1);
+      return d;
+    }
+
+    function openOrderDetail(order) {
+      var items = Array.isArray(order.items) ? order.items : [];
+      var lines = items.map(function (it) {
+        var line = (it.price || 0) * (it.qty || 0);
+        return '<li><span>' + escapeHtml(it.qty) + ' x ' + escapeHtml(it.name) + '</span><span>' + naira(line) + '</span></li>';
+      }).join('');
+
+      var paid = order.payment_status === 'paid';
+      var wa = whatsappNumber(order.customer_phone);
+      var waText = encodeURIComponent('Hello ' + (order.customer_name || '') + ', this is Queen Lateefa\'s Kitchen about your order.');
+
+      $('od-sheet').innerHTML =
+        '<div class="od-head">' +
+          '<div>' +
+            '<h2>' + escapeHtml(order.customer_name) + '</h2>' +
+            '<p class="muted">' + escapeHtml(new Date(order.created_at).toLocaleString()) + '</p>' +
+          '</div>' +
+          '<span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span>' +
+        '</div>' +
+
+        '<div class="od-section">' +
+          '<div class="od-label">Items</div>' +
+          '<ul class="od-items">' + (lines || '<li>No items recorded</li>') + '</ul>' +
+          '<div class="od-total"><span>Total</span><span>' + naira((order.total_kobo || 0) / 100) + '</span></div>' +
+        '</div>' +
+
+        '<div class="od-section">' +
+          '<div class="od-label">Delivery address</div>' +
+          '<p class="od-text">' + escapeHtml(order.delivery_address || 'Not given') + '</p>' +
+        '</div>' +
+
+        '<div class="od-section">' +
+          '<div class="od-label">Contact</div>' +
+          '<p class="od-text">Phone: ' + escapeHtml(order.customer_phone) + '</p>' +
+          '<p class="od-text">Email: ' + escapeHtml(order.customer_email) + '</p>' +
+        '</div>' +
+
+        '<div class="od-section">' +
+          '<div class="od-label">Current status</div>' +
+          '<p class="od-text">' + escapeHtml(String(order.status || '').replace(/_/g, ' ')) + '</p>' +
+        '</div>' +
+
+        '<div class="od-actions">' +
+          (wa ? '<a href="https://wa.me/' + wa + '?text=' + waText + '" target="_blank" rel="noopener">Message customer on WhatsApp</a>' : '') +
+          (order.customer_phone ? '<a class="od-ghost" href="tel:' + escapeHtml(order.customer_phone) + '">Call customer</a>' : '') +
+          '<button type="button" class="od-close" id="od-close">Close</button>' +
+        '</div>';
+
+      odOverlay.classList.add('is-open');
+      odOverlay.setAttribute('aria-hidden', 'false');
+      $('od-close').focus();
+    }
+
+    function closeOrderDetail() {
+      odOverlay.classList.remove('is-open');
+      odOverlay.setAttribute('aria-hidden', 'true');
+    }
+
+    odOverlay.addEventListener('click', function (event) {
+      if (event.target === odOverlay) closeOrderDetail();
+      if (event.target.id === 'od-close') closeOrderDetail();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeOrderDetail();
+    });
+
     /* ---------- Orders ---------- */
 
     function loadOrders() {
@@ -1820,7 +2013,7 @@
         .then(function (res) {
           if (res.error) { say('Could not load orders: ' + res.error.message); return; }
           ordersCache = res.data || [];
-          renderOrders();
+          renderOrders(false);
         });
     }
 
@@ -1845,67 +2038,113 @@
       });
     }
 
-    function renderOrders() {
-      var counts = {
-        new: ordersCache.filter(function (o) { return orderInView(o, 'new'); }).length,
-        active: ordersCache.filter(function (o) { return orderInView(o, 'active'); }).length,
-        done: ordersCache.filter(function (o) { return orderInView(o, 'done'); }).length,
-        archived: ordersCache.filter(function (o) { return orderInView(o, 'archived'); }).length
-      };
+    function orderCardHtml(o) {
+      var lines = (Array.isArray(o.items) ? o.items : []).map(function (it) {
+        return '<li>' + escapeHtml(it.qty) + ' x ' + escapeHtml(it.name) + '</li>';
+      }).join('');
+      var paid = o.payment_status === 'paid';
 
-      $('orders-subtabs').innerHTML = subTabsHtml([
-        { key: 'new', label: 'New', count: counts.new },
-        { key: 'active', label: 'In progress', count: counts.active },
-        { key: 'done', label: 'Finished', count: counts.done },
-        { key: 'archived', label: 'Archived', count: counts.archived }
+      return '<div class="item-row' + (o.archived_at ? ' is-archived' : '') + '" data-order-id="' + escapeHtml(o.id) + '" data-current="' + escapeHtml(o.status) + '" data-selected="' + escapeHtml(o.status) + '">' +
+        '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira((o.total_kobo || 0) / 100) + '</div>' +
+        '<div class="muted">' + escapeHtml(new Date(o.created_at).toLocaleString()) + '</div>' +
+        '<div><span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span></div>' +
+        '<ul class="lines">' + lines + '</ul>' +
+        '<div class="muted">Phone: ' + escapeHtml(o.customer_phone) + '</div>' +
+        '<div class="muted">Email: ' + escapeHtml(o.customer_email) + '</div>' +
+        '<div class="muted">Address: ' + escapeHtml(o.delivery_address) + '</div>' +
+        '<div class="status-label">Status</div>' +
+        segmentsHtml(ORDER_STATUSES, o.status) +
+        '<div class="row-actions">' +
+          '<button type="button" class="saved" data-save="order" data-id="' + escapeHtml(o.id) + '" disabled>Saved ✓</button>' +
+          rowControls('orders', o.id, !!o.archived_at) +
+        '</div></div>';
+    }
+
+    function ordersKey() {
+      return [
+        ordersView,
+        $('order-search').value.trim().toLowerCase(),
+        ordersShown().map(function (o) {
+          return [o.id, o.status, o.payment_status, o.archived_at || ''].join(':');
+        }).join(',')
+      ].join('|');
+    }
+
+    // Updates the tab counts and bulk bar only when they actually change
+    function updateOrdersChrome() {
+      var counts = [
+        ordersCache.filter(function (o) { return orderInView(o, 'new'); }).length,
+        ordersCache.filter(function (o) { return orderInView(o, 'active'); }).length,
+        ordersCache.filter(function (o) { return orderInView(o, 'done'); }).length,
+        ordersCache.filter(function (o) { return orderInView(o, 'archived'); }).length
+      ];
+      var subHtml = subTabsHtml([
+        { key: 'new', label: 'New', count: counts[0] },
+        { key: 'active', label: 'In progress', count: counts[1] },
+        { key: 'done', label: 'Finished', count: counts[2] },
+        { key: 'archived', label: 'Archived', count: counts[3] }
       ], ordersView);
+      var bulkHtml = bulkBarHtml(ordersView, ordersShown().length);
+      var chrome = subHtml + '||' + bulkHtml;
+      if (chrome === lastOrdersChrome) return;
+      lastOrdersChrome = chrome;
+      $('orders-subtabs').innerHTML = subHtml;
+      $('orders-bulk').innerHTML = bulkHtml;
+    }
+
+    // Redraws the list only when its contents have changed. Force = true always redraws.
+    function renderOrders(force) {
+      updateOrdersChrome();
+      var key = ordersKey();
+      if (!force && key === lastOrdersKey) return;
+      lastOrdersKey = key;
 
       var rows = ordersShown();
-      $('orders-bulk').innerHTML = bulkBarHtml(ordersView, rows.length);
-
       if (!rows.length) {
         $('orders-list').innerHTML = '<p class="empty">' + ($('order-search').value ? 'No orders match your search.' : 'Nothing here right now.') + '</p>';
         return;
       }
-
-      $('orders-list').innerHTML = rows.map(function (o) {
-        var lines = (Array.isArray(o.items) ? o.items : []).map(function (it) {
-          return '<li>' + escapeHtml(it.qty) + ' x ' + escapeHtml(it.name) + '</li>';
-        }).join('');
-        var paid = o.payment_status === 'paid';
-
-        return '<div class="item-row' + (o.archived_at ? ' is-archived' : '') + '" data-order-id="' + escapeHtml(o.id) + '" data-current="' + escapeHtml(o.status) + '" data-selected="' + escapeHtml(o.status) + '">' +
-          '<div class="who">' + escapeHtml(o.customer_name) + ' · ' + naira((o.total_kobo || 0) / 100) + '</div>' +
-          '<div class="muted">' + escapeHtml(new Date(o.created_at).toLocaleString()) + '</div>' +
-          '<div><span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span></div>' +
-          '<ul class="lines">' + lines + '</ul>' +
-          '<div class="muted">Phone: ' + escapeHtml(o.customer_phone) + '</div>' +
-          '<div class="muted">Email: ' + escapeHtml(o.customer_email) + '</div>' +
-          '<div class="muted">Address: ' + escapeHtml(o.delivery_address) + '</div>' +
-          '<div class="status-label">Status</div>' +
-          segmentsHtml(ORDER_STATUSES, o.status) +
-          '<div class="row-actions">' +
-            '<button type="button" class="saved" data-save="order" data-id="' + escapeHtml(o.id) + '" disabled>Saved ✓</button>' +
-            rowControls('orders', o.id, !!o.archived_at) +
-          '</div></div>';
-      }).join('');
+      $('orders-list').innerHTML = rows.map(orderCardHtml).join('');
     }
 
-    $('order-search').addEventListener('input', renderOrders);
+    // Updates one order card in place, without redrawing the rest of the list
+    function patchOrderRow(id) {
+      var list = $('orders-list');
+      var row = list.querySelector('[data-order-id="' + id + '"]');
+      var item = null;
+      ordersCache.forEach(function (x) { if (x.id === id) item = x; });
+
+      if (row && item && orderInView(item, ordersView) && orderMatchesSearch(item)) {
+        row.outerHTML = orderCardHtml(item);
+      } else if (row) {
+        row.classList.add('row-leave');
+        setTimeout(function () {
+          if (row.parentNode) row.parentNode.removeChild(row);
+          if (!list.querySelector('[data-order-id]')) {
+            list.innerHTML = '<p class="empty">Nothing here right now.</p>';
+          }
+        }, 300);
+      }
+
+      lastOrdersKey = ordersKey();
+      updateOrdersChrome();
+    }
+
+    $('order-search').addEventListener('input', function () { renderOrders(true); });
 
     $('orders-subtabs').addEventListener('click', function (event) {
       var b = event.target.closest('.sub-tab');
       if (!b) return;
       ordersView = b.getAttribute('data-view');
-      renderOrders();
+      renderOrders(true);
     });
 
     $('orders-list').addEventListener('click', function (event) {
       var seg = event.target.closest('.seg');
       if (seg) {
-        var row = seg.closest('[data-order-id]');
-        row.setAttribute('data-selected', seg.getAttribute('data-status'));
-        syncRow(row);
+        var segRow = seg.closest('[data-order-id]');
+        segRow.setAttribute('data-selected', seg.getAttribute('data-status'));
+        syncRow(segRow);
         return;
       }
 
@@ -1913,38 +2152,56 @@
       if (act) {
         var id = act.getAttribute('data-id');
         var what = act.getAttribute('data-act');
+
         if (what === 'delete') {
-          deleteRecords('orders', [id], loadOrders);
+          deleteRecords('orders', [id], function () {
+            ordersCache = ordersCache.filter(function (x) { return x.id !== id; });
+            renderOrders(true);
+          });
           return;
         }
+
         var archive = what === 'archive';
         setArchived('orders', [id], archive).then(function (res) {
           if (res.error) { say('Could not update the order: ' + res.error.message); return; }
+          setCacheArchived(ordersCache, [id], archive ? new Date().toISOString() : null);
           say(archive ? 'Order archived.' : 'Order restored.', true);
-          loadOrders();
+          patchOrderRow(id);
         });
         return;
       }
 
       var btn = event.target.closest('button[data-save="order"]');
-      if (!btn || btn.disabled) return;
-      var orderRow = btn.closest('[data-order-id]');
-      var orderId = btn.getAttribute('data-id');
-      var status = orderRow.getAttribute('data-selected');
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-      // Only status and updated_at can be changed. The database blocks anything else.
-      client.from('orders').update({ status: status, updated_at: new Date().toISOString() }).eq('id', orderId)
-        .then(function (res) {
-          if (res.error) {
-            btn.disabled = false;
-            btn.textContent = 'Save';
-            say('Could not update order: ' + res.error.message);
-            return;
-          }
-          say('Order status saved.', true);
-          loadOrders();
-        });
+      if (btn) {
+        if (btn.disabled) return;
+        var orderRow = btn.closest('[data-order-id]');
+        var orderId = btn.getAttribute('data-id');
+        var status = orderRow.getAttribute('data-selected');
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+        // Only status and updated_at can be changed. The database blocks anything else.
+        client.from('orders').update({ status: status, updated_at: new Date().toISOString() }).eq('id', orderId)
+          .then(function (res) {
+            if (res.error) {
+              btn.disabled = false;
+              btn.textContent = 'Save';
+              say('Could not update order: ' + res.error.message);
+              return;
+            }
+            ordersCache.forEach(function (x) { if (x.id === orderId) x.status = status; });
+            say('Order status saved.', true);
+            patchOrderRow(orderId);
+          });
+        return;
+      }
+
+      // Tapping elsewhere on the card opens the order details
+      if (event.target.closest('button, a, input, select, textarea')) return;
+      var card = event.target.closest('[data-order-id]');
+      if (!card) return;
+      var order = null;
+      ordersCache.forEach(function (x) { if (x.id === card.getAttribute('data-order-id')) order = x; });
+      if (order) openOrderDetail(order);
     });
 
     $('orders-bulk').addEventListener('click', function (event) {
@@ -1958,8 +2215,9 @@
 
       setArchived('orders', ids, archive).then(function (res) {
         if (res.error) { say('Could not update orders: ' + res.error.message); return; }
+        setCacheArchived(ordersCache, ids, archive ? new Date().toISOString() : null);
         say(archive ? ids.length + ' order(s) archived.' : ids.length + ' order(s) restored.', true);
-        loadOrders();
+        renderOrders(true);
       });
     });
 
@@ -1973,7 +2231,7 @@
         .then(function (res) {
           if (res.error) { say('Could not load reservations: ' + res.error.message); return; }
           reservationsCache = res.data || [];
-          renderReservations();
+          renderReservations(false);
         });
     }
 
@@ -1997,521 +2255,5 @@
       });
     }
 
-    function renderReservations() {
-      var counts = {
-        new: reservationsCache.filter(function (r) { return resInView(r, 'new'); }).length,
-        done: reservationsCache.filter(function (r) { return resInView(r, 'done'); }).length,
-        archived: reservationsCache.filter(function (r) { return resInView(r, 'archived'); }).length
-      };
-
-      $('res-subtabs').innerHTML = subTabsHtml([
-        { key: 'new', label: 'New', count: counts.new },
-        { key: 'done', label: 'Settled', count: counts.done },
-        { key: 'archived', label: 'Archived', count: counts.archived }
-      ], resView);
-
-      var rows = resShown();
-      $('res-bulk').innerHTML = bulkBarHtml(resView, rows.length);
-
-      if (!rows.length) {
-        $('reservations-list').innerHTML = '<p class="empty">' + ($('res-search').value ? 'No reservations match your search.' : 'Nothing here right now.') + '</p>';
-        return;
-      }
-
-      $('reservations-list').innerHTML = rows.map(function (r) {
-        var label = capitalise(r.status.replace('_', ' '));
-
-        return '<div class="item-row' + (r.archived_at ? ' is-archived' : '') + '" data-reservation-id="' + escapeHtml(r.id) + '" data-current="' + escapeHtml(r.status) + '" data-selected="' + escapeHtml(r.status) + '">' +
-          '<div class="who">' + escapeHtml(r.customer_name) + ' · ' + escapeHtml(r.guests) + ' guest(s)</div>' +
-          '<div>' + escapeHtml(r.reservation_date) + ' at ' + escapeHtml(r.reservation_time) + '</div>' +
-          '<div class="muted">Phone: ' + escapeHtml(r.customer_phone) + '</div>' +
-          (r.notes ? '<div class="muted">Notes: ' + escapeHtml(r.notes) + '</div>' : '') +
-          '<div><span class="tag' + (r.status === 'confirmed' ? '' : ' off') + '">' + escapeHtml(label) + '</span></div>' +
-          '<div class="status-label">Decision</div>' +
-          segmentsHtml(RESERVATION_STATUSES, r.status) +
-          '<div class="row-actions">' +
-            '<button type="button" class="saved" data-save="reservation" data-id="' + escapeHtml(r.id) + '" disabled>Saved ✓</button>' +
-            rowControls('reservations', r.id, !!r.archived_at) +
-          '</div></div>';
-      }).join('');
-    }
-
-    $('res-search').addEventListener('input', renderReservations);
-
-    $('res-subtabs').addEventListener('click', function (event) {
-      var b = event.target.closest('.sub-tab');
-      if (!b) return;
-      resView = b.getAttribute('data-view');
-      renderReservations();
-    });
-
-    $('reservations-list').addEventListener('click', function (event) {
-      var seg = event.target.closest('.seg');
-      if (seg) {
-        var row = seg.closest('[data-reservation-id]');
-        row.setAttribute('data-selected', seg.getAttribute('data-status'));
-        syncRow(row);
-        return;
-      }
-
-      var act = event.target.closest('button[data-act]');
-      if (act) {
-        var id = act.getAttribute('data-id');
-        var what = act.getAttribute('data-act');
-        if (what === 'delete') {
-          deleteRecords('reservations', [id], loadReservations);
-          return;
-        }
-        var archive = what === 'archive';
-        setArchived('reservations', [id], archive).then(function (res) {
-          if (res.error) { say('Could not update the reservation: ' + res.error.message); return; }
-          say(archive ? 'Reservation archived.' : 'Reservation restored.', true);
-          loadReservations();
-        });
-        return;
-      }
-
-      var btn = event.target.closest('button[data-save="reservation"]');
-      if (!btn || btn.disabled) return;
-      var resRow = btn.closest('[data-reservation-id]');
-      var resId = btn.getAttribute('data-id');
-      var status = resRow.getAttribute('data-selected');
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-      // Only status and updated_at can be changed. The database blocks anything else.
-      client.from('reservations').update({ status: status, updated_at: new Date().toISOString() }).eq('id', resId)
-        .then(function (res) {
-          if (res.error) {
-            btn.disabled = false;
-            btn.textContent = 'Save';
-            say('Could not update reservation: ' + res.error.message);
-            return;
-          }
-          say('Reservation status saved.', true);
-          loadReservations();
-        });
-    });
-
-    $('res-bulk').addEventListener('click', function (event) {
-      var b = event.target.closest('button[data-bulk]');
-      if (!b) return;
-      var ids = resShown().map(function (r) { return r.id; });
-      if (!ids.length) return;
-
-      var archive = b.getAttribute('data-bulk') === 'archive';
-      if (archive && !window.confirm('Archive ' + ids.length + ' reservation(s)? They stay in the Archived list.')) return;
-
-      setArchived('reservations', ids, archive).then(function (res) {
-        if (res.error) { say('Could not update reservations: ' + res.error.message); return; }
-        say(archive ? ids.length + ' reservation(s) archived.' : ids.length + ' reservation(s) restored.', true);
-        loadReservations();
-      });
-    });
-
-    /* ---------- Staff (super admins only) ---------- */
-
-    function loadStaff() {
-      client.from('staff')
-        .select('user_id, email, role, is_active')
-        .order('created_at', { ascending: true })
-        .then(function (res) {
-          if (res.error) { say('Could not load staff: ' + res.error.message); return; }
-          renderStaff(res.data || []);
-        });
-    }
-
-    function renderStaff(rows) {
-      var pendingHtml = '';
-      var activeHtml = '';
-
-      rows.forEach(function (row) {
-        var isMe = row.user_id === me.id;
-        var email = escapeHtml(row.email);
-        var id = row.user_id;
-
-        if (!row.is_active) {
-          pendingHtml += '<div class="item-row"><div class="who">' + email + '</div>' +
-            '<div><span class="tag off">Pending approval</span></div>' +
-            '<div class="row-actions">' +
-              '<button class="primary" type="button" data-action="approve" data-role="staff" data-id="' + id + '">Approve as staff</button>' +
-              '<button type="button" data-action="approve" data-role="super_admin" data-id="' + id + '">Approve as super admin</button>' +
-              '<button class="danger" type="button" data-action="remove" data-id="' + id + '">Reject</button>' +
-            '</div></div>';
-          return;
-        }
-
-        var roleLabel = row.role === 'super_admin' ? 'Super admin' : 'Staff';
-        var nextRole = row.role === 'super_admin' ? 'staff' : 'super_admin';
-        var nextRoleLabel = row.role === 'super_admin' ? 'Make staff' : 'Make super admin';
-
-        activeHtml += '<div class="item-row"><div class="who">' + email + (isMe ? ' (you)' : '') + '</div>' +
-          '<div><span class="tag">' + roleLabel + '</span><span class="tag">Active</span></div>' +
-          '<div class="row-actions">' +
-            '<button type="button" data-action="role" data-role="' + nextRole + '" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>' + nextRoleLabel + '</button>' +
-            '<button type="button" data-action="deactivate" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>Deactivate</button>' +
-            '<button type="button" class="danger" data-action="remove" data-id="' + id + '"' + (isMe ? ' disabled' : '') + '>Remove</button>' +
-          '</div></div>';
-      });
-
-      $('pending-list').innerHTML = pendingHtml || '<p class="muted">No pending requests.</p>';
-      $('staff-list').innerHTML = activeHtml || '<p class="muted">No active staff yet.</p>';
-    }
-
-    $('panel-staff').addEventListener('click', function (event) {
-      var btn = event.target.closest('button[data-action]');
-      if (!btn || btn.disabled) return;
-      var id = btn.getAttribute('data-id');
-      var action = btn.getAttribute('data-action');
-      var request;
-
-      if (action === 'approve') {
-        request = client.from('staff').update({ is_active: true, role: btn.getAttribute('data-role') }).eq('user_id', id);
-      } else if (action === 'role') {
-        request = client.from('staff').update({ role: btn.getAttribute('data-role') }).eq('user_id', id);
-      } else if (action === 'deactivate') {
-        request = client.from('staff').update({ is_active: false }).eq('user_id', id);
-      } else if (action === 'remove') {
-        if (!window.confirm('Remove this person from staff? They will lose dashboard access.')) return;
-        request = client.from('staff').delete().eq('user_id', id);
-      } else {
-        return;
-      }
-
-      request.then(function (res) {
-        if (res.error) { say('Could not update staff: ' + res.error.message); return; }
-        say('Staff list updated.', true);
-        loadStaff();
-      });
-    });
-
-    /* ---------- Access check, polling and sign-out ---------- */
-
-    client.auth.getSession().then(function (result) {
-      var session = result.data.session;
-      if (!session) { goToLogin(); return; }
-
-      return client
-        .from('staff')
-        .select('role, is_active')
-        .eq('user_id', session.user.id)
-        .maybeSingle()
-        .then(function (res) {
-          if (res.error) {
-            say('Could not check your access. Please try again.');
-            $('loading').classList.add('hidden');
-            $('app').classList.remove('hidden');
-            return;
-          }
-
-          var row = res.data;
-          if (!row) { showDenied('Access denied. Your account has not been set up as staff.'); return; }
-          if (!row.is_active) {
-            showDenied('Your access request is waiting for approval. You will be able to sign in once it is approved.');
-            return;
-          }
-
-          me.id = session.user.id;
-          me.role = row.role;
-
-          $('who').textContent = 'Signed in as ' + session.user.email + ' · ' + (row.role === 'super_admin' ? 'Super admin' : 'Staff');
-          $('loading').classList.add('hidden');
-          $('app').classList.remove('hidden');
-
-          renderAddForm();
-          renderSpecials();
-          renderBannerAddForm();
-          renderGallery();
-
-          if (row.role === 'super_admin') {
-            $('tab-staff').classList.remove('hidden');
-            loadStaff();
-          }
-
-          loadMenu();
-          loadSpecials();
-          loadBanners();
-          loadGallery();
-          loadOrders();
-          loadReservations();
-          refreshAlerts();
-
-          setInterval(function () {
-            refreshAlerts();
-            if ($('panel-orders').classList.contains('is-active')) loadOrders();
-            if ($('panel-reservations').classList.contains('is-active')) loadReservations();
-          }, 60000);
-        });
-    });
-
-    document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && me.id) refreshAlerts();
-    });
-
-    $('sign-out').addEventListener('click', function () {
-      say('');
-      this.disabled = true;
-      this.textContent = 'Signing out...';
-      client.auth.signOut({ scope: 'local' })
-        .catch(function () {})
-        .then(function () {
-          clearStoredSession();
-          goToLogin('signedout=1');
-        });
-    });
-  </script>
-  <!-- Today at a glance: summary tiles above the tabs -->
-<style>
-  .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; margin: 0 0 1.1rem; }
-  @media (min-width: 760px) { .summary { grid-template-columns: repeat(4, 1fr); } }
-  .sum-tile {
-    text-align: left; padding: 0.9rem 1rem; border: 1px solid var(--border); border-radius: 14px;
-    background: var(--surface); color: var(--text); cursor: pointer;
-  }
-  .sum-tile:hover { border-color: var(--accent); }
-  .sum-tile .sum-num { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
-  .sum-tile .sum-label { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-top: 0.2rem; }
-  .sum-tile .sum-note { font-size: 0.75rem; color: var(--muted); margin-top: 0.4rem; }
-  .sum-tile.is-alert .sum-num { color: var(--accent); }
-</style>
-<script>
-  (function () {
-    var box = document.createElement('div');
-    box.className = 'summary';
-    box.id = 'summary';
-    box.setAttribute('aria-label', 'Today at a glance');
-
-    var tabs = document.querySelector('.tabs');
-    tabs.parentNode.insertBefore(box, tabs);
-
-    function naira(amount) {
-      return '\u20A6' + String(Math.round(amount || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    }
-
-    function startOfToday() {
-      var d = new Date();
-      d.setHours(0, 0, 0, 0);
-      return d.toISOString();
-    }
-
-    function tile(tab, num, label, alert, note) {
-      return '<button type="button" class="sum-tile' + (alert ? ' is-alert' : '') + '" data-go="' + tab + '">' +
-        '<div class="sum-num">' + num + '</div>' +
-        '<div class="sum-label">' + label + '</div>' +
-        '<div class="sum-note">' + note + '</div>' +
-      '</button>';
-    }
-
-    function refresh() {
-      // Wait until the staff check in the main script has finished
-      if (!me.id) {
-        setTimeout(refresh, 500);
-        return;
-      }
-
-      Promise.all([
-        client.from('orders').select('status').is('archived_at', null).limit(500),
-        client.from('reservations').select('status').is('archived_at', null).limit(500),
-        client.from('menu_items').select('id').eq('available', false),
-        client.from('orders').select('total_kobo').eq('payment_status', 'paid').gte('created_at', startOfToday()).limit(1000)
-      ]).then(function (results) {
-        var orders = results[0];
-        var reservations = results[1];
-        var hidden = results[2];
-        var paidToday = results[3];
-
-        if (orders.error || reservations.error || hidden.error || paidToday.error) {
-          box.innerHTML = '<p class="muted">Today\'s summary could not load. Please refresh the page.</p>';
-          return;
-        }
-
-        var newOrders = (orders.data || []).filter(function (o) {
-          return ORDER_NEW.indexOf(o.status) !== -1;
-        }).length;
-
-        var waitingRes = (reservations.data || []).filter(function (r) {
-          return RES_NEW.indexOf(r.status) !== -1;
-        }).length;
-
-        var paid = (paidToday.data || []).reduce(function (sum, o) {
-          return sum + (o.total_kobo || 0);
-        }, 0) / 100;
-
-        var hiddenCount = (hidden.data || []).length;
-
-        box.innerHTML =
-          tile('orders', newOrders, 'New orders', newOrders > 0, 'Waiting for action') +
-          tile('reservations', waitingRes, 'Bookings to answer', waitingRes > 0, 'Awaiting or cancel requests') +
-          tile('orders', naira(paid), 'Paid today', false, 'From paid orders') +
-          tile('dishes', hiddenCount, 'Dishes hidden', false, 'Unavailable on the menu');
-      });
-    }
-
-    // Tapping a tile opens that tab
-    box.addEventListener('click', function (event) {
-      var t = event.target.closest('[data-go]');
-      if (t) showTab(t.getAttribute('data-go'));
-    });
-
-    refresh();
-    setInterval(refresh, 60000);
-  })();
-                         </script>
-  <!-- Order detail view: tap an order to see everything about it -->
-<style>
-  .od-overlay {
-    position: fixed; inset: 0; z-index: 2000; display: flex; align-items: flex-end; justify-content: center;
-    background: rgba(12, 9, 7, 0.55); opacity: 0; visibility: hidden;
-    transition: opacity 0.3s ease, visibility 0.3s;
-  }
-  .od-overlay.is-open { opacity: 1; visibility: visible; }
-  .od-sheet {
-    width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto;
-    padding: 1.2rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
-    background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(0,0,0,0.25);
-    transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .od-overlay.is-open .od-sheet { transform: translateY(0); }
-  .od-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.8rem; }
-  .od-head h2 { font-size: 1.4rem; }
-  .od-section { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
-  .od-label { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.3rem; }
-  .od-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
-  .od-items li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0.7rem; border-radius: 10px; background: var(--surface-2); font-size: 0.95rem; }
-  .od-total { display: flex; justify-content: space-between; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.4rem; font-weight: 600; margin-top: 0.7rem; }
-  .od-actions { display: grid; gap: 0.5rem; margin-top: 1.1rem; }
-  .od-actions a {
-    display: block; text-align: center; padding: 0.8rem; border-radius: 12px; text-decoration: none;
-    background: var(--accent); color: var(--on-accent); font-weight: 500;
-  }
-  .od-actions a.od-ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
-  .od-close { width: 100%; padding: 0.75rem; }
-  .od-text { font-size: 0.95rem; word-break: break-word; }
-  .od-tap { cursor: pointer; }
-  .order-row-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
-  .order-row-summary .muted { margin: 0; }
-  .od-open-btn { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
-</style>
-<script>
-  (function () {
-    var overlay = document.createElement('div');
-    overlay.className = 'od-overlay';
-    overlay.id = 'od-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', 'Order details');
-    overlay.innerHTML = '<div class="od-sheet" id="od-sheet"></div>';
-    document.body.appendChild(overlay);
-
-    var sheet = document.getElementById('od-sheet');
-
-    function naira(kobo) {
-      var n = Math.round((kobo || 0) / 100);
-      return '\u20A6' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    }
-
-    function digitsOnly(phone) {
-      return String(phone || '').replace(/[^\d]/g, '');
-    }
-
-    // Converts a Nigerian local number (0803...) into international form (234803...)
-    function whatsappNumber(phone) {
-      var d = digitsOnly(phone);
-      if (d.indexOf('0') === 0) d = '234' + d.slice(1);
-      return d;
-    }
-
-    function esc(v) {
-      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-      });
-    }
-
-    function openDetail(order) {
-      var items = Array.isArray(order.items) ? order.items : [];
-      var lines = items.map(function (it) {
-        var line = (it.price || 0) * (it.qty || 0);
-        return '<li><span>' + esc(it.qty) + ' x ' + esc(it.name) + '</span><span>' + naira(line * 100) + '</span></li>';
-      }).join('');
-
-      var paid = order.payment_status === 'paid';
-      var wa = whatsappNumber(order.customer_phone);
-      var waText = encodeURIComponent('Hello ' + (order.customer_name || '') + ', this is Queen Lateefa\'s Kitchen about your order.');
-
-      sheet.innerHTML =
-        '<div class="od-head">' +
-          '<div>' +
-            '<h2>' + esc(order.customer_name) + '</h2>' +
-            '<p class="muted">' + esc(new Date(order.created_at).toLocaleString()) + '</p>' +
-          '</div>' +
-          '<span class="tag' + (paid ? '' : ' off') + '">' + (paid ? 'Paid' : 'Not paid') + '</span>' +
-        '</div>' +
-
-        '<div class="od-section">' +
-          '<div class="od-label">Items</div>' +
-          '<ul class="od-items">' + (lines || '<li>No items recorded</li>') + '</ul>' +
-          '<div class="od-total"><span>Total</span><span>' + naira(order.total_kobo) + '</span></div>' +
-        '</div>' +
-
-        '<div class="od-section">' +
-          '<div class="od-label">Delivery address</div>' +
-          '<p class="od-text">' + esc(order.delivery_address || 'Not given') + '</p>' +
-        '</div>' +
-
-        '<div class="od-section">' +
-          '<div class="od-label">Contact</div>' +
-          '<p class="od-text">Phone: ' + esc(order.customer_phone) + '</p>' +
-          '<p class="od-text">Email: ' + esc(order.customer_email) + '</p>' +
-        '</div>' +
-
-        '<div class="od-section">' +
-          '<div class="od-label">Current status</div>' +
-          '<p class="od-text">' + esc(String(order.status || '').replace(/_/g, ' ')) + '</p>' +
-        '</div>' +
-
-        '<div class="od-actions">' +
-          (wa ? '<a href="https://wa.me/' + wa + '?text=' + waText + '" target="_blank" rel="noopener">Message customer on WhatsApp</a>' : '') +
-          (order.customer_phone ? '<a class="od-ghost" href="tel:' + esc(order.customer_phone) + '">Call customer</a>' : '') +
-          '<button type="button" class="od-close" id="od-close">Close</button>' +
-        '</div>';
-
-      overlay.classList.add('is-open');
-      overlay.setAttribute('aria-hidden', 'false');
-      document.getElementById('od-close').focus();
-    }
-
-    function closeDetail() {
-      overlay.classList.remove('is-open');
-      overlay.setAttribute('aria-hidden', 'true');
-    }
-
-    overlay.addEventListener('click', function (event) {
-      if (event.target === overlay) closeDetail();
-    });
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeDetail();
-    });
-
-    // Tapping anywhere on an order card (except its status buttons, archive and save) opens the detail
-    document.getElementById('orders-list').addEventListener('click', function (event) {
-      if (event.target.closest('button, a, input, select, textarea')) return;
-
-      var card = event.target.closest('[data-order-id]');
-      if (!card) return;
-
-      var id = card.getAttribute('data-order-id');
-      var order = ordersCache.filter(function (o) { return o.id === id; })[0];
-      if (order) openDetail(order);
-    }, true);
-
-    // Makes each order card clearly tappable
-    var observer = new MutationObserver(function () {
-      document.querySelectorAll('#orders-list [data-order-id]').forEach(function (card) {
-        card.classList.add('od-tap');
-      });
-    });
-    observer.observe(document.getElementById('orders-list'), { childList: true });
-  })();
-</script>
-</body>
-  </html>
+    function reservationCardHtml(r) {
+      var label = capitalise(r.status.replace(

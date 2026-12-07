@@ -215,6 +215,40 @@
       .special-fields { grid-template-columns: 2fr 1fr; }
       .special-fields .s-desc { grid-column: 1 / -1; }
     }
+        /* Top bar: one clean row under the brand band */
+    .brand-band { margin-bottom: 0; border-bottom: 1px solid var(--border); }
+    .topbar {
+      gap: 1rem;
+      padding: 0.9rem 1.25rem;
+      border-bottom: 0;
+      box-shadow: 0 6px 18px rgba(31, 27, 22, 0.06);
+    }
+    .topbar > div:first-child { min-width: 0; flex: 1 1 auto; }
+    .topbar h1 { font-size: 1.4rem; line-height: 1.1; }
+    #who {
+      margin-top: 0.2rem;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .top-actions { flex: 0 0 auto; gap: 0.5rem; align-items: center; }
+    .top-actions .bell { width: 42px; height: 42px; margin: 0; }
+    #sign-out {
+      height: 42px;
+      margin: 0;
+      padding: 0 1rem;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      border-radius: 12px;
+    }
+    @media (max-width: 420px) {
+      .topbar { padding: 0.8rem 1rem; }
+      .topbar h1 { font-size: 1.2rem; }
+      #sign-out { padding: 0 0.75rem; }
+    }
   </style>
 </head>
 <body>

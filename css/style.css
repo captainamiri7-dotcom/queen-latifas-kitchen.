@@ -3065,3 +3065,28 @@ html.no-intro body::before {
     transform: translateZ(0) scale(1);
   }
 }
+/* ===== iOS safety: no filter animations on photos, stable image drawing ===== */
+/* The last rule with a given name is the one that applies, so this replaces the older version */
+@keyframes v3-photo {
+  from {
+    clip-path: inset(14% 10% 14% 10% round 18px);
+  }
+  to {
+    clip-path: inset(0% 0% 0% 0% round 18px);
+  }
+}
+
+.dish img,
+.gallery-grid img,
+#gallery-grid img,
+#menu-root .dish img {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* Safari can redraw backdrop blur incorrectly, so the badge uses a solid background */
+.badge {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: var(--surface);
+}

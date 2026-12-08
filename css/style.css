@@ -3045,3 +3045,23 @@ html.no-intro body::before {
   opacity: 0;
   animation: loader-fade 1s ease-out 1.1s both;
 }
+/* ===== iOS fix: splash logo uses only opacity and movement, no filters ===== */
+.loader-logo {
+  filter: none;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  animation: loader-logo-fade 1.4s ease-out 0.2s both;
+}
+
+@keyframes loader-logo-fade {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateZ(0) scale(1);
+  }
+}
